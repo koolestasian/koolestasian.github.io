@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="token" content="@TOKEN@">
+  <title>Portfolio studio · Local editor</title>
+  <link rel="icon" href="@PREVIEW@/assets/bot.svg">
+  <link rel="stylesheet" href="editor.css">
+  <script src="editor.js" defer></script>
+</head>
+<body>
+<header>
+  <img src="@PREVIEW@/assets/bot.svg" alt="" width="38">
+  <h1>Portfolio studio</h1>
+  <span id="status" role="status">Loading…</span>
+  <button id="undo" disabled>Undo save</button>
+  <button id="save" class="solid" disabled>Save &amp; preview</button>
+</header>
+<main>
+  <section class="tools" aria-label="Editor">
+    <nav id="tabs" aria-label="Edit section"></nav>
+    <div id="message" role="alert" hidden></div>
+    <div id="panel"></div>
+  </section>
+  <section class="viewer" aria-label="Saved site">
+    <div class="toolbar">
+      <select id="page" aria-label="Preview page"></select>
+      <button id="phone" aria-pressed="false">Phone</button>
+      <a id="open" target="_blank" rel="noopener" href="@PREVIEW@/">Open site ↗</a>
+    </div>
+    <div class="frame"><iframe title="Saved visitor preview" src="@PREVIEW@/"></iframe></div>
+    <small>Last saved preview · Only on this computer · Saving never publishes</small>
+  </section>
+</main>
+</body>
+</html>

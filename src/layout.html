@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" data-palette="$palette">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -7,12 +7,12 @@
   <meta name="description" content="$desc">
   <link rel="icon" href="assets/bot.svg" type="image/svg+xml">
   <link rel="preload" href="assets/dm-sans.woff2" as="font" type="font/woff2" crossorigin>
-  <meta name="author" content="Khanh (Kevin) Pham">
+  <meta name="author" content="$name">
   <link rel="canonical" href="$url">
   <meta property="og:url" content="$url">
   <meta property="og:type" content="website">
   <meta property="og:image" content="https://koolestasian.github.io/assets/seattle.webp">
-  <meta property="og:image:alt" content="A student and a robot overlooking Seattle at sunset">
+  <meta property="og:image:alt" content="$shareAlt">
   <meta name="twitter:card" content="summary_large_image">
   <meta property="og:title" content="$title">
   <meta property="og:description" content="$desc">
@@ -22,30 +22,30 @@
 </head>
 <body class="$kind" id="top">
 $icons
-<a class="skip" href="#main">Skip to content</a>
+<a class="skip" href="#main">$skip</a>
 <header class="wrap">
-  <a class="brand" href="${base}#top" aria-label="Kevin Pham, home"><img src="assets/bot.svg" alt="" width="44" height="40"></a>
-  <nav aria-label="Main">
-    <a href="${base}#work">Work</a>
-    <a href="${base}#about">About</a>
-    <a href="#contact">Contact</a>
-    <button id="theme" type="button" hidden aria-label="Night mode" aria-pressed="false">$moon $sun</button>
+  <a class="brand" href="${base}#top" aria-label="$name, $home"><img src="assets/bot.svg" alt="" width="44" height="40"></a>
+  <nav aria-label="$mainNav">
+    <a href="${base}#work">$work</a>
+    <a href="${base}#about">$aboutNav</a>
+    <a href="#contact">$contactNav</a>
+    <button id="theme" type="button" hidden aria-label="$theme" aria-pressed="false">$moon $sun</button>
   </nav>
 </header>
 <main id="main">$content</main>
 <footer id="contact">
   <div class="wrap">
-    <h2>Get in touch</h2>
-    <p>I’m looking for opportunities to build AI evaluations and reinforcement learning environments.</p>
+    <h2>$contactTitle</h2>
+    <p>$contact</p>
     <div class="address">
       <a href="mailto:$email">$email</a>
-      <button id="copy-email" hidden aria-label="Copy email address" title="Copy email address">$copy</button>
-      <span role="status" id="feedback"></span>
+      <button id="copy-email" hidden aria-label="$copyLabel" title="$copyLabel">$copy</button>
+      <span role="status" id="feedback" data-success="$copied" data-error="$copyError"></span>
     </div>
     <div class="bottom">
-      <a href="$github">$git GitHub</a>
-      <a href="$linkedin">$linked LinkedIn</a>
-      <a class="top" href="#top">Back to top $up</a>
+      <a href="$github">$git $githubLabel</a>
+      <a href="$linkedin">$linked $linkedinLabel</a>
+      <a class="top" href="#top">$top $up</a>
     </div>
   </div>
 </footer>

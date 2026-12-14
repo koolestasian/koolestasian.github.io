@@ -1,0 +1,25 @@
+## The process finished. Where’s the reply?
+
+> I ran 12 coding agent turns. All 12 exited with code zero. Only nine terminal transcripts contained the whole final answer.
+
+{title} is the desktop workbench I built to pick up a project in a fresh agent session. I defined the handoff workflow and checks, worked with coding agents on the implementation, and used the results to decide what to keep. Omnigent handles the sessions underneath.
+
+The run that made this click for me was a handoff from Claude to Codex. Claude wrote the file correctly. Codex could open it in a new session and recover the next action. But the terminal showed only part of Claude’s reply.
+
+## Three ways to call a run successful
+
+{{handoff}}
+
+The other two gaps were in a source synthesis task and a networking draft. In all three, I could find the complete assistant message in the session store. Retrying would have asked the agent to do work it had already finished.
+
+Sources: [Handoff and delivery report]($harness/benchmarks/REPORT.md#the-most-important-defect-completed-answers-missing-from-the-cli) [Baseline data]($harness/benchmarks/results-20261028-v1/baseline-results.json)
+
+## Read the answer back
+
+I changed the panel to read the final assistant message from the saved session once the process stops. It skips tool output and reports a missing reply explicitly. A generic “completed” message would have hidden the very thing I needed to know.
+
+I kept the original score at **9 of 12**. The recovery helper returned all three known missing replies exactly in a separate check. Two new live turns also matched their saved answers, but neither lost text in the terminal, so neither tested recovery under a new failure.
+
+That leaves a question for the next test. If the stream cuts out halfway through a reply, how do I distinguish a slow final write from a session that will never produce an answer?
+
+Sources: [Recovery records]($harness/benchmarks/results-20261028-v1/delivery-repair-evidence.json#L1-L21) [Validation limits]($harness/benchmarks/REPORT.md?plain=1#L99-L110) [My role and architecture]($harness/README.md?plain=1#L34-L71)

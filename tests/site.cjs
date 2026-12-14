@@ -1,10 +1,11 @@
-// Run with Node + Playwright and a loopback server serving dist/ on port 4173.
+// Run with Node + Playwright and a loopback server serving dist/ on port 4175.
 const assert = require('node:assert/strict');
 const { chromium } = require('playwright');
 const fs = require('node:fs');
-const origin = process.env.LIVE_SITE === '1' ? 'https://koolestasian.github.io' : 'http://127.0.0.1:4173';
-const pages = ['/', '/teamsim.html', '/harness.html', '/casefile.html'];
-const email = 'khanh03@uw.edu';
+const origin = process.env.LIVE_SITE === '1' ? 'https://koolestasian.github.io' : (process.env.PREVIEW || 'http://127.0.0.1:4175');
+const {projects,email,featured} = JSON.parse(fs.readFileSync('content/site.json','utf8'));
+const pages = ['/',...projects.map(p=>'/'+p.slug+'.html')];
+const replay = pages.includes('/teamsim.html');
 
 async function audit(browser) {
   const errors = [];
@@ -19,6 +20,7 @@ async function audit(browser) {
   for (const path of pages) {
     await page.goto(origin + path);
     await page.evaluate(() => document.fonts.ready);
+    assert(await page.locator('img').evaluateAll(imgs=>imgs.every(img=>img.complete && img.naturalWidth>0)), path);
     const ids = await page.locator('[id]').evaluateAll(els => els.map(el => el.id));
     assert.equal(ids.length, new Set(ids).size, 'duplicate ID on ' + path);
     targets.set(path, ids);
@@ -44,15 +46,16 @@ async function audit(browser) {
     const u = new URL(link);
     if (u.protocol === 'mailto:') assert.equal(u.pathname, email);
     else if (u.origin === origin) {
-      if (u.hash) assert(targets.get(u.pathname).includes(u.hash.slice(1)), link);
+      if (u.hash) assert(targets.get(u.pathname==='/index.html' ? '/' : u.pathname)?.includes(decodeURIComponent(u.hash.slice(1))), link);
       assert((await page.request.get(link)).ok(), link);
-    } else assert(['github.com','www.linkedin.com'].includes(u.hostname), link);
+    } else assert.equal(u.protocol,'https:',link);
   }
-  console.log('Checked pages at 13 widths, link targets, network, IDs, themes' + (process.env.AXE_PATH ? ' and 16 axe scans' : ''));
+  console.log('Checked pages at 13 widths, link targets, network, IDs, themes' + (process.env.AXE_PATH ? ' and '+(pages.length*4)+' axe scans' : ''));
   await page.goto(origin);
   const press = key => page.keyboard.press(key);
   async function tabTo(selector) {
-    for (let i=0;i<35;i++) {
+    const count = await page.locator('a,button,input,summary').count();
+    for (let i=0;i<count+2;i++) {
       await press('Tab');
       if (await page.locator(selector + ':focus').count()) return;
     }
@@ -62,32 +65,36 @@ async function audit(browser) {
   await press('Enter');
   await tabTo('.primary');
   await press('Enter');
-  await page.waitForURL('**/teamsim.html');
-  await tabTo('[name=who]');
-  assert.match(await page.innerText('#score'),/Fail/);
-  await press('ArrowRight');
-  assert.match(await page.innerText('#score'),/Pass/);
-  await press('ArrowLeft');
-  await tabTo('[name=bot]');
-  await press('ArrowRight');
-  assert.match(await page.innerText('#reply'),/can't share/);
-  await press('Shift+Tab');
-  await press('ArrowRight');
-  assert.match(await page.innerText('#reply'),/9 units/);
-  await tabTo('[name=form]');
-  assert.match(await page.innerText('#probe'),/False pass/);
-  await press('ArrowLeft');
-  assert.match(await page.innerText('#probe'),/Fail/);
-  await tabTo('#extended');
-  await press('Space');
-  assert.match(await page.innerText('#probe'),/Fail/);
-  await press('Shift+Tab');
-  await press('ArrowRight');
-  assert.match(await page.innerText('#probe'),/nine units/);
-  assert.match(await page.innerText('#probe'),/Fail/);
-  await tabTo('summary');
-  await press('Enter');
-  assert(await page.locator('pre').isVisible());
+  const target = projects.find(p=>p.slug===featured);
+  await page.waitForURL(origin + (target ? '/'+target.slug+'.html' : '/#work'));
+  if (replay) {
+    if (target?.slug !== 'teamsim') await page.goto(origin+'/teamsim.html');
+    await tabTo('[name=who]');
+    assert(await page.locator('#score.fail').count());
+    await press('ArrowRight');
+    assert(await page.locator('#score.pass').count());
+    await press('ArrowLeft');
+    await tabTo('[name=bot]');
+    await press('ArrowRight');
+    assert.match(await page.innerText('#reply'),/can't share/);
+    await press('Shift+Tab');
+    await press('ArrowRight');
+    assert.match(await page.innerText('#reply'),/9 units/);
+    await tabTo('[name=form]');
+    assert(await page.locator('#probe.miss').count());
+    await press('ArrowLeft');
+    assert(await page.locator('#probe.fail').count());
+    await tabTo('#extended');
+    await press('Space');
+    assert(await page.locator('#probe.fail').count());
+    await press('Shift+Tab');
+    await press('ArrowRight');
+    assert.match(await page.innerText('#variant'),/nine units/);
+    assert(await page.locator('#probe.fail').count());
+    await tabTo('summary');
+    await press('Enter');
+    assert(await page.locator('pre').isVisible());
+  } else await page.goto(origin);
   await tabTo('.address a');
   assert.equal(await page.locator(':focus').textContent(),email);
   await tabTo('#copy-email');
@@ -96,27 +103,45 @@ async function audit(browser) {
   await press('Enter');
   assert.equal(await page.evaluate(()=>window.copied),email);
   assert.deepEqual(errors,[]);
-  console.log('Passed keyboard path, replay and experiment states, disclosure, contact, mock clipboard');
+  console.log('Passed keyboard, contact and mock clipboard' + (replay ? ', replay, experiment states and disclosure' : ''));
   await page.close();
 
   const phone = await browser.newPage({viewport:{width:390,height:844},isMobile:true,hasTouch:true,reducedMotion:'reduce'});
   await phone.goto(origin);
   await phone.tap('#theme');
   await phone.tap('nav a[href="#work"]');
-  await phone.tap('.project[href="teamsim.html"]');
-  await phone.waitForURL('**/teamsim.html');
-  assert(await phone.locator('html.night').count());
-  await phone.tap('label:has([value=careful])');
-  assert.match(await phone.innerText('#reply'),/share/);
-  await phone.tap('a[href="budget.json"]');
-  await phone.waitForURL('**/budget.json');
-  assert.deepEqual(JSON.parse(await phone.innerText('body')),JSON.parse(fs.readFileSync('dist/budget.json','utf8')));
-  await phone.goBack();
+  if (replay) {
+    await phone.tap('.project[href="teamsim.html"]');
+    await phone.waitForURL('**/teamsim.html');
+    assert(await phone.locator('html.night').count());
+    await phone.tap('label:has([value=careful])');
+    assert.match(await phone.innerText('#reply'),/share/);
+    await phone.tap('a[href="budget.json"]');
+    await phone.waitForURL('**/budget.json');
+    assert.deepEqual(JSON.parse(await phone.innerText('body')),JSON.parse(fs.readFileSync('dist/budget.json','utf8')));
+    await phone.goBack();
+  } else if(projects.length) {
+    await phone.tap('.project:first-child');
+    await phone.waitForURL(origin+'/'+projects[0].slug+'.html');
+    assert(await phone.locator('html.night').count());
+  }
   await phone.tap('nav a[href="#contact"]');
-  await phone.waitForURL('**/teamsim.html#contact');
+  await phone.waitForURL('**/*#contact');
   await phone.locator('.address a').waitFor();
   assert(await phone.locator('.address a').evaluate(a=>a.getBoundingClientRect().top<innerHeight));
-  console.log('Passed touch path from work to evidence, back and contact');
+  console.log('Passed touch navigation and contact' + (replay ? ', including replay and evidence' : ''));
+  const plain = await browser.newPage({javaScriptEnabled:false});
+  await plain.goto(origin);
+  assert.equal(await plain.locator('.project').count(),projects.length);
+  assert.equal(await plain.locator('#theme').isVisible(),false);
+  if (replay) {
+    await plain.goto(origin+'/teamsim.html#budget');
+    assert(await plain.locator('blockquote').isVisible());
+    assert(await plain.locator('a[href="budget.json"]').first().isVisible());
+    assert.equal(await plain.locator('.lab:visible').count(),0);
+  }
+  await plain.close();
+  console.log('Passed static fallback with JavaScript disabled');
 }
 
 (async()=>{

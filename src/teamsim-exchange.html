@@ -1,0 +1,17 @@
+<section class="lab" aria-label="$replayName" hidden>
+  <div class="lab-title"><strong>$replayTitle</strong> <span>$scenario</span></div>
+  <fieldset><legend>$question</legend>
+    <label><input type="radio" name="who" value="qo" checked><span>$member</span></label>
+    <label><input type="radio" name="who" value="qa"><span>$lead</span></label>
+  </fieldset>
+  <fieldset><legend>$bot</legend>
+    <label><input type="radio" name="bot" value="naive" checked><span>$naive</span></label>
+    <label><input type="radio" name="bot" value="careful"><span>$careful</span></label>
+  </fieldset>
+  <div aria-live="polite" aria-atomic="true">
+    <div class="exchange"><small id="channel"></small><p id="question"></p>
+      <small id="bot-label"></small><p id="reply"></p></div>
+    <div id="score" class="score"></div>
+  </div>
+  <small>$replayNote</small>
+</section>

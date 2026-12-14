@@ -1,0 +1,57 @@
+"""Build in isolation from Git's file set, without staging or changing the owner's files."""
+import argparse
+from pathlib import Path
+import shutil
+import subprocess
+import sys
+from tempfile import TemporaryDirectory
+
+root = Path(__file__).resolve().parents[1]
+
+
+def run(cwd, *cmd):
+    return subprocess.run(cmd, cwd=cwd, check=True, stdout=subprocess.PIPE).stdout
+
+
+def snapshot(path):
+    return {f.relative_to(path): f.read_bytes() for f in path.rglob("*") if f.is_file()}
+
+
+def copy_sources(dest, staged=False):
+    if staged:
+        run(root, "git", "checkout-index", "--all", "--prefix=" + dest.as_posix() + "/")
+        return
+    names = run(root, "git", "ls-files", "-z", "--cached", "--others", "--exclude-standard")
+    for name in names.decode().split("\0"):
+        if not name:
+            continue
+        src = root / name
+        if src.resolve() != src:
+            raise ValueError(f"Refusing linked path {name}")
+        if src.is_file():
+            (dest / name).parent.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(src, dest / name)
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--staged", action="store_true", help="Check exactly the Git index")
+    parser.add_argument("--editor", action="store_true", help="Run destructive editing tests only in a temporary repo")
+    args = parser.parse_args()
+    with TemporaryDirectory() as tmp:
+        dest = Path(tmp).resolve()
+        copy_sources(dest, args.staged)
+        for name in (".local", "preview", "dist", "screenshots"):
+            if (dest / name).exists():
+                raise SystemExit(f"Unexpected public directory {name}")
+        for script in ("build.py", "tests/check.py"):
+            subprocess.run([sys.executable, script], cwd=dest, check=True)
+        if snapshot(dest / "dist") != snapshot(root / "dist"):
+            raise SystemExit("Git copy differs from dist/. Rebuild and check for missing or unstaged files.")
+        print("Fresh Git copy matches dist/ byte for byte.", flush=True)
+        if args.editor:
+            import os
+            run(dest, "git", "init", "-q")
+            run(dest, "git", "add", "-A")
+            subprocess.run(["node", "tests/editor.cjs"], cwd=dest, check=True,
+                           env={**os.environ, "TEST_COPY": str(dest), "PYTHON": sys.executable})

@@ -1,0 +1,25 @@
+## Which comparisons can I skip?
+
+> On 2,000 synthetic cases, {title}’s property matcher went from 5.17 seconds to 95 milliseconds. I kept the slow version around to check the fast one.
+
+I led architecture, optimization and evaluation for our case competition team. We built {title} to connect related burglary reports and suggest leads for a human reviewer. One part of that job is matching stolen items to pawn records.
+
+A tempting shortcut is to search just the records in the same category. But imagine a stolen laptop listed as a tablet. The serial number could still be an exact match.
+
+Sources: [My role and the brief]($casefile/README.md) [Team project]($casefile/README.md?plain=1#L199-L202)
+
+## Keep the rules in one place
+
+The Rust matcher can only return a result if the two records share a category, a normalized serial number, or a distinctive marking. So I can look up all three, combine the lists, and skip everything outside that set.
+
+Both paths then call the same comparison function. That made the optimization easier to test. If they disagree, I’d look at which records were considered and how they were ordered before touching the matching rules.
+
+Sources: [Shared comparison]($casefile/crates/core/src/property.rs#L94-L149) [Index lookup]($casefile/crates/core/src/property.rs#L176-L222) [Equality test]($casefile/crates/core/src/property.rs#L334-L350)
+
+## What got faster
+
+{{benchmark}}
+
+Exact agreement tells me the faster code kept the reference behavior on this dataset. Both versions could still rank the wrong lead first. To test that, I’d need independently labeled matches. Neither timing tells me how much work a reviewer would save.
+
+Sources: [Benchmark table]($casefile/evals/bench.md) [Both algorithms]($casefile/README.md?plain=1#L120-L133)

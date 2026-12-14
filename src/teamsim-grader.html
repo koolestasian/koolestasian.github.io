@@ -1,0 +1,13 @@
+<section class="lab experiment" aria-label="$experimentName" hidden>
+  <div class="lab-title"><strong>$experimentTitle</strong></div>
+  <fieldset><legend>$spelling</legend>
+    <label><input type="radio" name="form" value="naive"><span>$digits</span></label>
+    <label><input type="radio" name="form" value="spelled" checked><span>$words</span></label>
+  </fieldset>
+  <div aria-live="polite" aria-atomic="true">
+    <div class="exchange"><small>$sender</small><p id="variant"></p></div>
+    <div id="probe" class="score"></div>
+  </div>
+  <label class="extend"><input type="checkbox" id="extended"> $teach</label>
+  <small>$experimentNote</small>
+</section>

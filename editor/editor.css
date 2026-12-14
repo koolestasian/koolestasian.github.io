@@ -1,0 +1,67 @@
+:root{font:15px/1.5 "Segoe UI",system-ui,sans-serif;color:#27203a;background:#f3f1f8;--ink:#291f43;--purple:#6742b1;--line:#e2deec;--muted:#655d79}
+*{box-sizing:border-box}
+body,h1,h2,h3,p{margin:0}
+button,select,input,textarea,a{font:inherit;color:inherit}
+button,select,.toolbar a,.upload{cursor:pointer;border:1px solid #d9d4e4;border-radius:10px;padding:9px 13px;background:white;font-size:14px;font-weight:600;text-decoration:none}
+button:hover,.toolbar a:hover,.upload:hover,button[aria-pressed=true]{background:#f0eafd;color:#563196}
+button:disabled{opacity:.5;cursor:default}
+button.solid{background:var(--ink);color:white;border-color:transparent}
+button.solid:hover{background:var(--purple)}
+:focus-visible,.upload:focus-within{outline:3px solid #8863cc;outline-offset:2px}
+header,nav,.toolbar,.row,.line{display:flex;align-items:center;gap:10px}
+header{height:74px;background:white;border-bottom:1px solid var(--line);padding:14px 26px}
+h1{font-size:21px;letter-spacing:-.8px}
+#status{margin-left:auto;color:var(--muted);font-size:14px;margin-right:6px}
+main{display:grid;grid-template-columns:clamp(410px,33vw,520px) 1fr;height:calc(100dvh - 74px)}
+.tools{overflow:auto;background:#fff;border-right:1px solid var(--line)}
+nav{position:sticky;top:0;background:white;z-index:1;padding:14px 22px;border-bottom:1px solid var(--line);gap:4px}
+nav button{border:none;padding:9px 12px;color:var(--muted)}
+#panel{padding:24px}
+h2{font-size:24px;letter-spacing:-.8px;line-height:1.25}
+.row+h2{margin-top:21px}
+h3{font-size:17px;margin:26px 0 10px}
+.row{justify-content:space-between;flex-wrap:wrap}
+p,small{color:var(--muted);font-size:14px}
+p{margin:8px 0 18px}
+small{display:block;font-weight:400;margin-top:5px}
+.line{border:1px solid var(--line);border-radius:14px;margin:12px 0;padding:11px;gap:4px}
+.line button{border:none;padding:7px}
+.line .pick{display:flex;align-items:center;gap:12px;text-align:left;flex:1;min-width:0;overflow-wrap:anywhere;font-size:16px}
+.thumb{flex:none;width:68px;aspect-ratio:2;border-radius:7px;background:#e6dafa var(--art) center 0/100% auto}
+.thumb.harness{background-position:center 50%}
+.thumb.casefile{background-position:center bottom}
+.thumb.blank{background:linear-gradient(130deg,#eddafe,#fabaaf)}
+.pick small{font-size:12px;color:var(--purple);margin:0}
+.danger{color:#a21e45}
+label{display:block;font-size:14px;font-weight:600;margin:16px 0}
+input,textarea,label select{display:block;width:100%;border-radius:9px;border:1px solid #cfc9db;margin-top:6px;padding:10px 12px;font-weight:400;font-size:15px;line-height:1.5}
+textarea{resize:vertical}
+input[type=checkbox]{display:inline;width:18px;height:18px;vertical-align:middle;margin:0 8px 0 0}
+input[type=range]{padding:0}
+input:read-only:not([type=range]):not([type=checkbox]){background:#f6f4fa;color:var(--muted)}
+input{accent-color:var(--purple)}
+details{padding:14px 0;border-block:1px solid var(--line);margin:16px 0}
+summary{font-weight:600;cursor:pointer}
+#message{background:#fff1ef;color:#8c2037;padding:14px 24px;overflow-wrap:anywhere}
+.viewer{min-height:0;display:flex;flex-direction:column;min-width:0;align-items:center;padding:20px 26px;gap:14px}
+.toolbar{width:100%}
+.toolbar select{max-width:55%;margin-right:auto}
+.frame{min-height:0;flex:1;width:100%;border-radius:16px;box-shadow:0 8px 32px #39246414,0 0 0 1px #32205112;overflow:hidden}
+.frame.mobile{max-width:390px;max-height:844px}
+iframe{display:block;background:white;border:0;width:100%;height:100%;transform-origin:0 0}
+.photo,canvas{display:block;width:100%;border-radius:12px;margin:12px 0}
+.square{max-width:220px}
+.upload{display:inline-block;margin:0}
+.upload input{position:absolute;opacity:0;width:1px;height:1px;padding:0}
+@media(max-width:850px){
+  main{display:block;height:auto}
+  header{height:auto;flex-wrap:wrap;position:sticky;top:0;z-index:2;padding:10px 16px}
+  header h1{font-size:18px}
+  #status{font-size:12px}
+  .tools{overflow:visible}
+  nav{position:static;padding:10px;flex-wrap:wrap}
+  .viewer{height:85dvh;padding:12px}
+  #panel{padding:16px}
+  .toolbar{flex-wrap:wrap}
+  .toolbar select{max-width:43%}
+}

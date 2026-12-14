@@ -1,28 +1,48 @@
 <section class="hero" aria-labelledby="name">
-  <div class="wrap">
-    <div class="location">$pin Seattle, WA <span id="clock"></span></div>
-    <h1 id="name">Khanh <span>(Kevin)</span> Pham</h1>
-    <p>I build AI evaluations and test environments for agents. I’m a CS student at the University of Washington.</p>
+  <div class="wrap intro">
+    <div class="location">$pin $location $clock</div>
+    <h1 id="name">$displayName</h1>
+    <p>$intro</p>
     <div class="actions">
-      <a class="primary" href="teamsim.html">Replay an eval $arrow</a>
-      <a href="mailto:$email">$mail Email</a>
-      <a href="$github">$git GitHub</a>
+      $primary
+      <a href="mailto:$email">$mail $emailLabel</a>
+      <a href="$github">$git $githubLabel</a>
     </div>
   </div>
+  <div class="scene">
+    <div class="overlook">
+      <div class="view day"><span></span></div>
+      <div class="view dark"><span></span></div>
+      <div class="wildlife" aria-hidden="true">
+        <svg class="ferry" viewBox="0 0 74 25" shape-rendering="crispEdges">
+          <path fill="#fff3c8" d="M0 19h44v1H0zm7 3h21v1H7zm36 1h13v1H43z"/>
+          <path fill="#382450" d="M24 14h48v2h-2v2h-3v1H29v-1h-3v-2h-2zm4-6h40v6H28zm5-4h30v4H33zm13-4h1v5h-1z"/>
+          <path fill="#fff4db" d="M26 8h43v1H26zm4 2h37v4H30zm5-5h26v2H35z"/>
+          <path fill="#35656e" d="M28 14h43v2H28zm4-4h31v2H32zm5-5h21v1H37z"/>
+          <path fill="#ffba61" d="M46 0h2v1h-2zM34 10h3v2h-3zm6 0h3v2h-3zm6 0h3v2h-3zm6 0h3v2h-3zm6 0h3v2h-3z"/>
+        </svg>
+        <i class="beacon"></i><i class="streak"></i>
+      </div>
+      <button hidden type="button" class="friend" aria-label="$sendStar" title="$sendStar">
+        <span class="signal"></span>
+        <svg viewBox="0 0 13 12" aria-hidden="true" shape-rendering="crispEdges">
+          <path fill="#421945" d="M2 0h3v1h3V0h3v1h1v1h1v4h-1v1h-1v1h-1v1H9v1H8v1H7v1H6v-1H5v-1H4V9H3V8H2V7H1V6H0V2h1V1h1z"/>
+          <path fill="#ff638e" d="M2 1h3v1h1v1h1V2h1V1h3v1h1v4h-1v1h-1v1H9v1H8v1H7v1H6v-1H5V9H4V8H3V7H2V6H1V2h1z"/>
+          <path fill="#fff" d="M2 3h1V2h2v1H3v2H2z"/>
+        </svg>
+      </button>
+    </div>
+  </div>
+  <button hidden class="motion" type="button" aria-label="$pauseScenery" data-pause="$pauseScenery" data-play="$playScenery"></button>
 </section>
 <section id="work" class="wrap block" aria-labelledby="work-title">
   <div class="heading">
-    <h2 id="work-title">$stars Selected work</h2>
-    <a href="$github?tab=repositories"><span>All repositories</span><span>More work</span> $external</a>
+    <h2 id="work-title">$stars $workTitle</h2>
+    <a href="$github?tab=repositories"><span>$repositories</span><span>$more</span> $external</a>
   </div>
   <div class="projects">$cards</div>
 </section>
 <section id="about" class="wrap block" aria-labelledby="about-title">
-  <h2 id="about-title">$stars About me</h2>
-  <div class="prose">
-    <p>I came to UW through South Puget Sound Community College. Before I was testing agents, I spent time in Olympia listening to students and turning what they told me into legislative briefings.</p>
-    <p>At UW’s Applied AI Research Group, I looked through 90 wrong answers from two vision-language models and wrote up failures a graduate researcher could reproduce.</p>
-    <p>Now when I build an evaluation, I try to come up with a bad solution that passes it. In teamsim, a bot that says nothing can look great on privacy. That’s why I also ask it a question it <em>should</em> answer.</p>
-    <a class="text-link" href="teamsim.html#budget">Try the budget example $arrow</a>
-  </div>
+  <div><h2 id="about-title">$stars $aboutTitle</h2>$portrait</div>
+  <div class="prose">$about$notes</div>
 </section>
