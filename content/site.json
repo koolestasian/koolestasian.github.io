@@ -16,6 +16,32 @@
   "featured": "teamsim",
   "projects": [
     {
+      "slug": "harness",
+      "title": "Harness",
+      "summary": "All 12 agent runs exited cleanly. Only nine delivered the full reply to the terminal.",
+      "link": "",
+      "linkLabel": "",
+      "action": "",
+      "art": "harness",
+      "cover": "",
+      "alt": "",
+      "note": "",
+      "noteLabel": "",
+      "anchor": "",
+      "details": {
+        "evidenceLabel": "Inspect the handoff",
+        "reportTitle": "Claude → Codex · Handoff write",
+        "process": "Process exit code",
+        "code": "0",
+        "file": "Handoff file",
+        "fileResult": "Correct",
+        "terminal": "Terminal reply",
+        "terminalResult": "Incomplete",
+        "saved": "Saved reply",
+        "savedResult": "Complete"
+      }
+    },
+    {
       "slug": "teamsim",
       "title": "teamsim",
       "summary": "A bot repeats a private budget. Change “9” to “nine” and my grader misses the leak.",
@@ -29,6 +55,7 @@
       "noteLabel": "Try the budget example",
       "anchor": "budget",
       "details": {
+        "evidenceLabel": "Test the grader",
         "replayName": "Budget replay",
         "replayTitle": "Replay the exchange",
         "scenario": "team-ten",
@@ -75,31 +102,6 @@
       }
     },
     {
-      "slug": "harness",
-      "title": "Harness",
-      "summary": "All 12 agent runs exited cleanly. Only nine delivered the full reply to the terminal.",
-      "link": "",
-      "linkLabel": "",
-      "action": "",
-      "art": "harness",
-      "cover": "",
-      "alt": "",
-      "note": "",
-      "noteLabel": "",
-      "anchor": "",
-      "details": {
-        "reportTitle": "Claude → Codex · Handoff write",
-        "process": "Process exit code",
-        "code": "0",
-        "file": "Handoff file",
-        "fileResult": "Correct",
-        "terminal": "Terminal reply",
-        "terminalResult": "Incomplete",
-        "saved": "Saved reply",
-        "savedResult": "Complete"
-      }
-    },
-    {
       "slug": "casefile",
       "title": "Casefile",
       "summary": "Our property matcher ran 54.4× faster on synthetic data. Every result matched brute force.",
@@ -113,6 +115,7 @@
       "noteLabel": "",
       "anchor": "",
       "details": {
+        "evidenceLabel": "Compare timings",
         "reportTitle": "Published synthetic benchmark",
         "conditions": "2,000 cases · 1,510 pawn records · median of three release runs",
         "operation": "Operation",
@@ -142,6 +145,10 @@
     "sendStar": "Send a star to the Space Needle",
     "pauseScenery": "Pause scenery",
     "playScenery": "Play scenery",
+    "ride": "Ride Whistler",
+    "jump": "Jump!",
+    "nextPose": "Next pose",
+    "riderAlt": "Khanh snowboarding in a coral jacket below Whistler’s stone Inukshuk and the red Peak 2 Peak gondola.",
     "emailLabel": "Email",
     "githubLabel": "GitHub",
     "linkedinLabel": "LinkedIn",

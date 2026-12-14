@@ -20,6 +20,18 @@ async function audit(browser) {
   for (const path of pages) {
     await page.goto(origin + path);
     await page.evaluate(() => document.fonts.ready);
+    await page.setViewportSize({width:390,height:844});
+    for (const top of [16, 62, 0]) {
+      const clear = await page.evaluate(async y => {
+        scrollTo({top:y, behavior:'instant'});
+        await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+        const header = document.querySelector('header');
+        const first = document.querySelector('.location, .story-head a');
+        return first.getBoundingClientRect().top >= header.getBoundingClientRect().bottom ||
+          getComputedStyle(header,'::before').opacity === '1';
+      }, top);
+      assert(clear, path + ' content behind transparent navigation at ' + top);
+    }
     assert(await page.locator('img').evaluateAll(imgs=>imgs.every(img=>img.complete && img.naturalWidth>0)), path);
     const ids = await page.locator('[id]').evaluateAll(els => els.map(el => el.id));
     assert.equal(ids.length, new Set(ids).size, 'duplicate ID on ' + path);
@@ -33,6 +45,13 @@ async function audit(browser) {
       if (dark) await page.click('#theme');
       for (const width of [390,1366]) {
         await page.setViewportSize({width,height:844});
+        const arrows = await page.locator('a,button,summary').evaluateAll(actions =>
+          actions.filter(action => [action,...action.querySelectorAll('*')].some(el =>
+            /[←-⇿➔-➿]/u.test(el.textContent + getComputedStyle(el,'::before').content +
+              getComputedStyle(el,'::after').content) ||
+            (el.matches('use') && /^#(arrow|up|back|external)$/.test(el.getAttribute('href')))
+          )).map(el => el.outerHTML));
+        assert.deepEqual(arrows, [], path + ' arrows in public actions');
         if (process.env.AXE_PATH) {
           if (!await page.evaluate(() => !!window.axe)) await page.addScriptTag({path:process.env.AXE_PATH});
           const results = await page.evaluate(async () => (await axe.run()).violations.map(v => [v.id, v.nodes.map(n=>n.target)]));

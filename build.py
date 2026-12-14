@@ -13,8 +13,10 @@ ROOT = Path(__file__).resolve().parent
 SRC, CONTENT, OUT = (ROOT / name for name in ("src", "content", "dist"))
 ORIGIN = "https://koolestasian.github.io/"
 BASE = ["assets/" + name for name in (
-    "seattle.webp", "night.webp", "sound.webp", "dusk.webp", "work.webp", "bot.svg", "dm-sans.woff2", "OFL.txt"
-)] + ["main.css", "site.js"]
+    "seattle.webp", "night.webp", "sound.webp", "dusk.webp", "work.webp",
+    "shallows.webp", "whistler.webp", "chalet.webp", "firs.webp", "bay.webp", "study.webp",
+    "treeline.svg", "bot.svg", "dm-sans.woff2", "OFL.txt"
+)] + ["main.css", "site.js", "whistler.js"]
 REPLAY = ["budget.json", "budget_probe.py.txt", "replay.js"]
 MEDIA = re.compile(r"[0-9a-f]{20}\.crop\.webp")
 
@@ -183,8 +185,12 @@ def build(site, uploads=None):
     shared.setdefault("sendStar", "Send a star to the Space Needle")
     shared.setdefault("pauseScenery", "Pause scenery")
     shared.setdefault("playScenery", "Play scenery")
+    shared.setdefault("ride", "Ride Whistler")
+    shared.setdefault("jump", "Jump!")
+    shared.setdefault("nextPose", "Next pose")
+    shared.setdefault("riderAlt", "A snowboarder riding a slope at Whistler.")
     shared["icons"] = read(SRC / "icons.svg")
-    for symbol in "arrow up external mail git linked pin moon sun stars copy back".split():
+    for symbol in "mail git linked pin moon sun copy".split():
         shared[symbol] = icon(symbol)
 
     def render(template, **values):
@@ -207,7 +213,7 @@ def build(site, uploads=None):
         files["assets/" + name] = photo(data)
         return f'<img class="{style}" src="assets/{name}" alt="{escape(alt)}">'
 
-    portrait = ""
+    portrait = '<div class="study" aria-hidden="true"><i></i><i></i><i></i></div>'
     if site.get("portrait"):
         portrait = image(site["portrait"], site.get("portraitAlt") or site["name"], "portrait")
     cards, notes = [], []
@@ -224,27 +230,35 @@ def build(site, uploads=None):
             cover = f'<span class="cover {p["art"]}" aria-hidden="true"></span>'
         else:
             cover = '<span class="cover placeholder" aria-hidden="true"></span>'
-        cards.append(f"""<a class="project" href="{slug}.html">
-  {cover}
-  <h3>{title} {icon('arrow')}</h3>
-  <p>{escape(p['summary'])}</p>
-</a>""")
+        body = story(p, refs)
+        jump = ""
+        label = p.get("details", {}).get("evidenceLabel")
+        anchor = "grader" if slug == "teamsim" else "results"
+        if label and f'id="{anchor}"' in body:
+            jump = f'<a class="inspect" href="{slug}.html#{anchor}">{escape(label)}</a>'
+        cards.append(f"""<div class="entry">
+  <a class="project" href="{slug}.html">
+    {cover}
+    <h3>{title}</h3>
+    <p>{escape(p['summary'])}</p>
+  </a>
+  {jump}
+</div>""")
         if p.get("note"):
             notes.append(f'<p>{inline(p["note"], refs, p["title"])}</p>')
         if p.get("noteLabel"):
             target = slug + ".html" + ("#" + escape(p["anchor"]) if p.get("anchor") else "")
-            notes.append(f'<a class="text-link" href="{target}">{escape(p["noteLabel"])} {icon("arrow")}</a>')
-        body = story(p, refs)
+            notes.append(f'<a class="text-link" href="{target}">{escape(p["noteLabel"])}</a>')
         if not body:
             body = f'<p class="lede">{escape(p["summary"])}</p>'
         if p.get("link"):
             label = escape(p.get("linkLabel") or site["labels"]["open"])
-            body += f'<p><a class="text-link" href="{escape(p["link"])}">{label} {icon("external")}</a></p>'
+            body += f'<p><a class="text-link" href="{escape(p["link"])}">{label}</a></p>'
         following = projects[(i+1) % len(projects)]
         next_link = ""
         if len(projects) > 1:
             next_link = (f'<div class="next"><a href="{following["slug"]}.html">{shared["next"]} '
-                         f'<strong>{escape(following["title"])}</strong> {icon("arrow")}</a></div>')
+                         f'<strong>{escape(following["title"])}</strong></a></div>')
         page(slug, p["title"] + " — " + site["name"], p["summary"],
              render("story.html", projectTitle=title, body=body, cover=cover, nextLink=next_link))
     about = "".join(f"<p>{inline(s, refs)}</p>" for s in re.split(r"\n\s*\n", site["about"].strip()))
@@ -253,7 +267,7 @@ def build(site, uploads=None):
          render("index.html", displayName=re.sub(r"(\([^()]+\))", r"<span>\1</span>", shared["name"]),
                 clock=clock if site["timezone"] else "", portrait=portrait, about=about,
                 notes="\n".join(notes), cards="\n".join(cards),
-                primary=f'<a class="primary" href="{destination}">{primary} {icon("arrow")}</a>'))
+                primary=f'<a class="primary" href="{destination}">{primary}</a>'))
     fingerprint(files)
     validate(files, site["email"])
     return files
@@ -262,7 +276,7 @@ def build(site, uploads=None):
 def fingerprint(files):
     """Version stylesheet and script URLs so a deploy never pairs new pages with cached old code."""
     versions = {name: hashlib.sha256(files[name]).hexdigest()[:10]
-                for name in ("main.css", "site.js", "replay.js") if name in files}
+                for name in ("main.css", "site.js", "whistler.js", "replay.js") if name in files}
     pattern = re.compile(r'((?:href|src)=")(' + "|".join(map(re.escape, versions)) + r')(")')
     for name, data in files.items():
         if name.endswith(".html"):

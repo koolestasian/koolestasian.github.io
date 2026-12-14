@@ -9,6 +9,7 @@
 !/editor/index.html
 !/editor/editor.js
 !/editor/editor.css
+!/editor/studio.ico
 !/content/
 /content/*
 !/content/site.json
@@ -29,6 +30,7 @@
 !/src/icons.svg
 !/src/main.css
 !/src/site.js
+!/src/whistler.js
 !/src/replay.js
 !/src/budget.json
 !/src/budget_probe.py.txt
@@ -41,6 +43,13 @@
 !/src/assets/night.webp
 !/src/assets/sound.webp
 !/src/assets/dusk.webp
+!/src/assets/shallows.webp
+!/src/assets/whistler.webp
+!/src/assets/chalet.webp
+!/src/assets/firs.webp
+!/src/assets/treeline.svg
+!/src/assets/bay.webp
+!/src/assets/study.webp
 !/src/assets/work.webp
 !/tests/
 /tests/*
@@ -50,3 +59,4 @@
 !/tests/editor.cjs
 !/tests/fresh.py
 !/tests/publish.py
+!/tests/launch.py

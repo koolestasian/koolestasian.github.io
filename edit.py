@@ -9,11 +9,14 @@ import json
 import mimetypes
 import os
 import secrets
+import socket
 import subprocess
 import sys
 import threading
+import time
 from pathlib import Path
 from urllib.parse import urlsplit
+from urllib.request import Request, urlopen
 import webbrowser
 
 from build import ROOT, CONTENT, MEDIA, ORIGIN, build, check_slug, load, photo, read, write_output
@@ -178,6 +181,23 @@ def change(action, payload):
     return response(model), files
 
 
+QUIET = {"creationflags": subprocess.CREATE_NO_WINDOW} if os.name == "nt" else {}
+STUDIO = LOCAL / "studio.json"
+
+
+def code_version():
+    """Changes whenever the studio's own code does, so the desktop launcher restarts a stale studio."""
+    files = [ROOT / "edit.py", ROOT / "build.py", *sorted((ROOT / "editor").glob("*.*"))]
+    return digest(b"".join(path.read_bytes() for path in files))[:16]
+
+
+def console_python():
+    # pythonw has no console. Child scripts run under python.exe in a hidden console instead.
+    exe = Path(sys.executable)
+    plain = exe.with_name("python.exe")
+    return str(plain) if exe.name.lower() == "pythonw.exe" and plain.exists() else sys.executable
+
+
 BRANCH = "main"
 ACTIONS = "https://github.com/koolestasian/koolestasian.github.io/actions/workflows/pages.yml"
 
@@ -185,8 +205,8 @@ ACTIONS = "https://github.com/koolestasian/koolestasian.github.io/actions/workfl
 def git(*args, timeout=60, check=True):
     env = {**os.environ, "GIT_TERMINAL_PROMPT": "0", "GCM_INTERACTIVE": "never"}
     try:
-        result = subprocess.run(["git", *args], cwd=ROOT, env=env, capture_output=True,
-                                text=True, encoding="utf-8", errors="replace", timeout=timeout)
+        result = subprocess.run(["git", *args], cwd=ROOT, env=env, capture_output=True, stdin=subprocess.DEVNULL,
+                                text=True, encoding="utf-8", errors="replace", timeout=timeout, **QUIET)
     except FileNotFoundError:
         raise ValueError("Git is not installed or not on PATH.") from None
     except subprocess.TimeoutExpired:
@@ -232,13 +252,22 @@ def publish(payload):
         files = build(load())
         write_output(files)
         visitor.files = files
+        original = git("write-tree").stdout.strip()
         git("add", "-A", "--", "content")
-        check = subprocess.run([sys.executable, "tests/fresh.py", "--staged"], cwd=ROOT,
-                               capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=300)
-        if check.returncode:
-            git("reset", "-q", "--", "content", check=False)
-            detail = (check.stderr or check.stdout).strip().splitlines()[-2:]
-            raise ValueError("Checks failed, nothing was published: " + " ".join(detail))
+        checking = git("write-tree").stdout.strip()
+        try:
+            check = subprocess.run([console_python(), "tests/fresh.py", "--staged"], cwd=ROOT, stdin=subprocess.DEVNULL,
+                                   capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=300, **QUIET)
+            if check.returncode:
+                detail = (check.stderr or check.stdout).strip().splitlines()[-2:]
+                raise ValueError("Checks failed, nothing was published: " + " ".join(detail))
+        except (OSError, ValueError, subprocess.TimeoutExpired) as error:
+            # Restore only our staging changes. Leave a concurrent edit alone.
+            if git("write-tree").stdout.strip() == checking:
+                git("restore", "--staged", f"--source={original}", "--", "content")
+            raise ValueError(str(error)) from error
+        if git("write-tree").stdout.strip() != checking:
+            raise ValueError("Staged files changed during the checks. Review them before publishing.")
         git("commit", "-q", "-m", note)  # Exactly the index fresh.py just checked: content/ only.
     commit = git("rev-parse", "--short", "HEAD").stdout.strip()
     pushed = git("push", "origin", BRANCH, timeout=120, check=False)
@@ -277,6 +306,8 @@ class Handler(BaseHTTPRequestHandler):
         if self.headers.get("Host") != self.server.host:
             return self.send_error(403)
         key = urlsplit(self.path).path.removeprefix("/") or "index.html"
+        if self.server.editor and key == "health":
+            return self.send(encode({"studio": True, "version": VERSION}))
         if self.server.editor:
             if key not in ("index.html", "editor.css", "editor.js"):
                 return self.send_error(404)
@@ -290,7 +321,7 @@ class Handler(BaseHTTPRequestHandler):
         self.send(data, kind or mimetypes.guess_type(key)[0] or "application/octet-stream")
 
     def do_POST(self):
-        if (not self.server.editor or self.path not in ("/load", "/save", "/undo", "/changes", "/publish")
+        if (not self.server.editor or self.path not in ("/load", "/save", "/undo", "/changes", "/publish", "/quit")
                 or self.headers.get("Host") != self.server.host
                 or self.headers.get("Origin") != "http://" + self.server.host
                 or self.headers.get("X-Editor") != TOKEN):
@@ -300,6 +331,11 @@ class Handler(BaseHTTPRequestHandler):
             if not 0 < size <= 32_000_000:
                 raise ValueError("This edit exceeds 32 MB. Reduce image sizes.")
             payload = json.loads(self.rfile.read(size))
+            if self.path == "/quit":
+                with LOCK:  # Never stop in the middle of a save or publish.
+                    self.send(encode({"stopping": True}))
+                    threading.Thread(target=self.server.shutdown, daemon=True).start()
+                return
             with LOCK:
                 if self.path == "/load":
                     result = response(state())
@@ -315,28 +351,123 @@ class Handler(BaseHTTPRequestHandler):
             self.send(encode({"error": str(error)}), status=400)
 
 
+class Exclusive(ThreadingHTTPServer):
+    # Windows lets SO_REUSEADDR sockets share a port with another program. Claim it outright instead.
+    allow_reuse_address = os.name != "nt"
+
+    def server_bind(self):
+        if os.name == "nt":
+            self.socket.setsockopt(socket.SOL_SOCKET, socket.SO_EXCLUSIVEADDRUSE, 1)
+        super().server_bind()
+
+
 def server(port, editor):
-    http = ThreadingHTTPServer(("127.0.0.1", port), Handler)
+    http = Exclusive(("127.0.0.1", port), Handler)
     http.editor = editor
     http.host = "127.0.0.1:" + str(http.server_port)
     return http
+
+
+def alert(text):
+    """The desktop launcher has no terminal, so problems appear in a dialog."""
+    print(text, flush=True)
+    if os.name == "nt":
+        import ctypes
+        ctypes.windll.user32.MessageBoxW(None, text, "Portfolio studio", 0x10)
+
+
+def running_studio():
+    """Ask the studio recorded in .local/studio.json, if any, which code it runs."""
+    try:
+        info = json.loads(read(STUDIO))
+        with urlopen(f"http://127.0.0.1:{int(info['port'])}/health", timeout=2) as res:
+            health = json.loads(res.read())
+        return (info if health.get("studio") else None), health.get("version")
+    except (OSError, ValueError, KeyError, TypeError):
+        return None, None
+
+
+def stop(info):
+    host = f"127.0.0.1:{info['port']}"
+    req = Request(f"http://{host}/quit", data=b"{}", method="POST", headers={
+        "Content-Type": "application/json", "Origin": "http://" + host, "X-Editor": info["token"]})
+    try:
+        urlopen(req, timeout=30).read()
+    except OSError:
+        pass
+    for _ in range(50):
+        try:
+            urlopen(f"http://{host}/health", timeout=1)
+            time.sleep(0.1)
+        except OSError:
+            return
+
+
+def open_ports(first):
+    """The usual ports, or the next free pair if another program holds them."""
+    for port in range(first, first + 40, 2):
+        try:
+            return server(port, True), server(port + 1, False)
+        except OSError:
+            continue
+    raise OSError(f"Ports {first}-{first + 40} are all busy.")
+
+
+def shortcut():
+    """Put a Portfolio studio icon on the Windows desktop that runs this file without a terminal."""
+    if os.name != "nt":
+        raise SystemExit("The desktop shortcut is for Windows.")
+    gui = Path(sys.executable).with_name("pythonw.exe")
+    script = f"""
+$desktop = [Environment]::GetFolderPath('Desktop')
+$link = (New-Object -ComObject WScript.Shell).CreateShortcut((Join-Path $desktop 'Portfolio studio.lnk'))
+$link.TargetPath = '{gui}'
+$link.Arguments = '"{ROOT / 'edit.py'}" --launch'
+$link.WorkingDirectory = '{ROOT}'
+$link.IconLocation = '{ROOT / 'editor' / 'studio.ico'},0'
+$link.Description = 'Edit, preview and publish your portfolio'
+$link.Save()
+Write-Output (Join-Path $desktop 'Portfolio studio.lnk')
+"""
+    made = subprocess.run(["powershell", "-NoProfile", "-NonInteractive", "-Command", script],
+                          capture_output=True, text=True, check=True)
+    print("Created " + made.stdout.strip())
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--port", type=int, default=4174)
     parser.add_argument("--no-open", action="store_true")
+    parser.add_argument("--launch", action="store_true", help="Desktop icon: reuse or restart the studio, no terminal")
+    parser.add_argument("--shortcut", action="store_true", help="Add a Portfolio studio icon to the Windows desktop")
     args = parser.parse_args()
+    if args.shortcut:
+        shortcut()
+        raise SystemExit
+    VERSION = code_version()
+    if args.launch:
+        LOCAL.mkdir(exist_ok=True)
+        sys.stdout = sys.stderr = open(LOCAL / "studio.log", "a", encoding="utf-8", buffering=1)
+        info, version = running_studio()
+        if info and version == VERSION:
+            if not args.no_open:
+                webbrowser.open(f"http://127.0.0.1:{info['port']}/")
+            raise SystemExit
+        if info:
+            stop(info)  # The studio's code changed since it started. Restart it.
     try:
-        app = server(args.port, True)
-        visitor = server(args.port + 1, False)
+        app, visitor = open_ports(args.port) if args.launch else (server(args.port, True), server(args.port + 1, False))
         preview = "http://" + visitor.host
         visitor.files = build(load())
         write_output(visitor.files)
     except (OSError, ValueError, KeyError) as error:
+        if args.launch:
+            alert(f"Portfolio studio could not start.\n\n{error}")
         raise SystemExit(f"Cannot start editor: {error}") from error
     threading.Thread(target=visitor.serve_forever, daemon=True).start()
     url = "http://" + app.host + "/"
+    LOCAL.mkdir(exist_ok=True)
+    STUDIO.write_text(json.dumps({"pid": os.getpid(), "port": app.server_port, "token": TOKEN}), encoding="utf-8")
     print(f"Edit {url}    Preview {preview}/    Ctrl+C to stop", flush=True)
     if not args.no_open:
         webbrowser.open(url)

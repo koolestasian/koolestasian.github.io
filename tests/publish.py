@@ -1,5 +1,6 @@
 """Exercise the studio's Publish button against a disposable repo and a local stand-in for GitHub."""
 import json
+import os
 from pathlib import Path
 import re
 import socket
@@ -33,7 +34,7 @@ def free_pair():
 class Studio:
     def __init__(self, root, port):
         self.base = f"http://127.0.0.1:{port}"
-        self.proc = subprocess.Popen([sys.executable, "edit.py", "--no-open", "--port", str(port)], cwd=root,
+        self.proc = subprocess.Popen([os.environ.get("STUDIO_PYTHON", sys.executable), "edit.py", "--no-open", "--port", str(port)], cwd=root,
                                      stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
         for _ in range(100):
             try:
@@ -106,6 +107,17 @@ def main():
             assert "Other files are staged" in error, error
             git(root, "reset", "-q", "README.md")
             git(root, "checkout", "-q", "--", "README.md")
+
+            # A failed staged-build check must preserve the owner's staged content.
+            git(root, "add", "content/site.json")
+            staged = git(root, "write-tree")
+            css = root / "src/main.css"
+            css.write_bytes(css.read_bytes() + b"\n/* local design work */\n")
+            failure = studio.post("publish", {"revision": saved["revision"]}, ok=False)["error"]
+            assert "Checks failed" in failure, failure
+            assert git(root, "write-tree") == staged, "Failed check lost staged content"
+            git(root, "checkout", "-q", "--", "src/main.css")
+            git(root, "reset", "-q", "--", "content")
 
             # If GitHub moved ahead, Publish asks for a pull instead of overwriting.
             git(tmp, "clone", "-q", str(remote), str(other))

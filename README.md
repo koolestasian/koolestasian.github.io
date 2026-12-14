@@ -1,6 +1,8 @@
 # Edit my portfolio
 
-Run **`python edit.py`** in this folder with Python 3.12+ and a recent Chrome or Edge. It opens [Portfolio studio](http://127.0.0.1:4174/) beside a [visitor preview](http://127.0.0.1:4175/). Both stay on this computer. No packages, login or server setup. Leave the terminal open and use Ctrl+C to stop it.
+Double-click **Portfolio studio** on your desktop. It opens the studio in your browser, with a visitor preview beside it. Both stay on this computer, and no terminal is needed. If the studio is already running, the icon reopens it. If its code has changed, for example after a `git pull`, the icon restarts it. It keeps running in the background until you sign out or restart. If it can't start, a message explains why.
+
+The icon needs Python 3.12+ and a recent Chrome or Edge. To recreate it, run `python edit.py --shortcut` once. Without the icon, `python edit.py` runs the studio in a terminal at [127.0.0.1:4174](http://127.0.0.1:4174/), and Ctrl+C stops it.
 
 ## Feature something between classes
 
@@ -37,7 +39,7 @@ To publish code changes, such as edits to `src/`, `build.py` or the studio, use 
 - For a custom interaction put `{{demo}}` between blank lines in a story and add `src/<slug>-demo.html`. That trusted HTML fragment can include local controls and inline JavaScript. Use `$$` for a literal dollar sign. Stage the fragment too. Public source files stay public even if a project is hidden.
 - `content/evidence.json` pins the linked repositories. To reproduce the replay, copy `src/budget_probe.py.txt` as `budget_probe.py` into a separate [teamsim checkout](https://github.com/koolestasian/teamsim/tree/d70053583170a960072337d7136a73a10113aca2). Run `python budget_probe.py` there and compare with `src/budget.json`. The page switches among captured runs.
 - `python build.py` and `python tests/check.py` run offline. `python tests/fresh.py` compares a build from tracked and unignored working files with `dist/`. Add `--staged` to check exactly the index.
-- With Node, Playwright and Chrome available, run `node tests/site.cjs` against the running preview. Set `AXE_PATH` to axe-core's `axe.min.js` for accessibility scans. `python tests/fresh.py --editor` exercises editing in a disposable Git copy. `python tests/publish.py` exercises Publish against a disposable repo and a local stand-in for GitHub. No real clipboard writes.
+- With Node, Playwright and Chrome available, run `node tests/site.cjs` against the running preview. Set `AXE_PATH` to axe-core's `axe.min.js` for accessibility scans. `python tests/fresh.py --editor` exercises editing in a disposable Git copy. `python tests/publish.py` exercises Publish against a disposable repo and a local stand-in for GitHub. `python tests/launch.py` checks the desktop launcher. No real clipboard writes.
 - The Seattle day and night scenes and project art were generated for this site. The illustrated student is fictional. DM Sans is self-hosted with its OFL license.
 
 </details>

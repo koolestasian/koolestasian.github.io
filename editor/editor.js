@@ -77,6 +77,7 @@ async function request(route) {
     const res = await fetch('/' + route, {method:'POST', headers:{
       'Content-Type':'application/json','X-Editor':$('meta[name=token]').content
     },body:JSON.stringify(route === 'save' ? model : {revision:model?.revision})});
+    if (res.status === 403) throw Error('Portfolio studio restarted. Copy any unsaved text, then reload this page.');
     const data = await res.json();
     if (!res.ok) throw Error(data.error);
     const slug = route === 'save' && editing?.slug;
@@ -107,6 +108,7 @@ async function call(route, body = {}) {
   const res = await fetch('/' + route, {method:'POST', headers:{
     'Content-Type':'application/json','X-Editor':$('meta[name=token]').content
   },body:JSON.stringify(body)});
+  if (res.status === 403) throw Error('Portfolio studio restarted. Copy any unsaved text, then reload this page.');
   const data = await res.json();
   if (!res.ok) throw Error(data.error);
   return data;
@@ -149,8 +151,9 @@ $('#publish').onclick = async () => {
   await refreshPublish();
   if (!waiting) return message($('#publish').title);
   $('#publish-files').replaceChildren(...waiting.files.map(f => el('li',describe(f))));
-  if (!waiting.files.length && waiting.ahead)
-    $('#publish-files').append(el('li','A saved update that has not reached GitHub yet'));
+  if (waiting.ahead)
+    $('#publish-files').append(el('li',(waiting.files.length ? 'Also ' : '') + waiting.ahead +
+      (waiting.ahead > 1 ? ' commits' : ' commit') + ' on this computer that GitHub does not have yet'));
   $('#publish-intro').textContent = 'These saved changes go to GitHub, which updates your public site. ' +
     'Anyone can see them there. Hidden drafts stay on this computer.';
   $('#publish-result').textContent = '';

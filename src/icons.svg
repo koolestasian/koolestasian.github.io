@@ -1,14 +1,18 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="0" height="0" style="position:absolute" aria-hidden="true">
-<symbol id="arrow" viewBox="0 0 24 24"><path d="M4 12h16m-7-7 7 7-7 7"/></symbol>
-<symbol id="back" viewBox="0 0 24 24"><path d="M20 12H4m7-7-7 7 7 7"/></symbol>
-<symbol id="up" viewBox="0 0 24 24"><path d="M12 20V4m7 7-7-7-7 7"/></symbol>
-<symbol id="external" viewBox="0 0 24 24"><path d="M5 19 19 5M6 5h13v13"/></symbol>
 <symbol id="mail" viewBox="0 0 24 24"><rect x="2" y="4.5" width="20" height="15" rx="3"/><path d="m3 6 9 7 9-7"/></symbol>
 <symbol id="git" viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="M12 .7a11.55 11.55 0 0 0-3.65 22.5c.58.1.79-.24.79-.55v-2.14c-3.21.7-3.9-1.36-3.9-1.36-.52-1.34-1.28-1.7-1.28-1.7-1.05-.72.08-.71.08-.71 1.16.08 1.77 1.19 1.77 1.19 1.03 1.76 2.7 1.25 3.36.96.1-.74.4-1.25.73-1.54-2.56-.29-5.26-1.28-5.26-5.7 0-1.26.45-2.3 1.19-3.11-.12-.29-.52-1.47.11-3.07 0 0 .97-.31 3.18 1.19a11.1 11.1 0 0 1 5.78 0c2.2-1.5 3.17-1.19 3.17-1.19.64 1.6.24 2.78.12 3.07.74.81 1.19 1.85 1.19 3.11 0 4.44-2.7 5.4-5.28 5.69.41.36.79 1.06.79 2.14v3.17c0 .31.21.66.8.55A11.55 11.55 0 0 0 12 .7"/></symbol>
 <symbol id="linked" viewBox="0 0 24 24"><path fill="currentColor" stroke="none" fill-rule="evenodd" d="M3 1h18a2 2 0 0 1 2 2v18a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V3a2 2 0 0 1 2-2m1.4 8.2h3.2v10.4H4.4zM6 4a1.88 1.88 0 1 0 0 3.76A1.88 1.88 0 0 0 6 4m3.7 5.2h3.1v1.42c.5-.9 1.55-1.68 3.1-1.68 3.33 0 3.95 2.12 3.95 4.92v5.74h-3.23v-5.09c0-1.22-.02-2.8-1.7-2.8-1.72 0-1.98 1.34-1.98 2.71v5.18H9.7z"/></symbol>
 <symbol id="pin" viewBox="0 0 16 16"><path stroke="none" fill="currentColor" fill-rule="evenodd" d="M6 0h4v1h2v1h1v2h1v4h-1v2h-1v1h-1v2h-1v1H9v2H7v-2H6v-1H5v-2H4v-1H3V8H2V4h1V2h1V1h2zm0 4v4h4V4z"/></symbol>
 <symbol id="moon" viewBox="0 0 24 24"><path d="M20.7 14.2A9 9 0 0 1 9.8 3.3a9 9 0 1 0 10.9 10.9Z"/><path d="M17 3v5m-2.5-2.5h5"/></symbol>
 <symbol id="sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/></symbol>
-<symbol id="stars" viewBox="0 0 26 24"><path fill="currentColor" stroke="none" d="M8 4h3v5h2v2h2v1h4v3h-4v1h-2v2h-2v5H8v-5H6v-2H4v-1H0v-3h4v-1h2V9h2zM20 0h2v3h3v2h-3v3h-2V5h-3V3h3zM21 17h2v2h2v2h-2v2h-2v-2h-2v-2h2z"/></symbol>
 <symbol id="copy" viewBox="0 0 24 24"><rect x="8" y="8" width="13" height="13" rx="2"/><path d="M15 5V4a1 1 0 0 0-1-1H5a2 2 0 0 0-2 2v9a1 1 0 0 0 1 1h1"/></symbol>
+<symbol id="boat" viewBox="0 0 48 27" shape-rendering="crispEdges">
+    <path fill="#ac7bcb" d="M3 24h13v1H3zm24 1h15v1H27zm-15-3h25v1H12z"/>
+    <path fill="#542b76" d="M4 10h3v1h4v1h4v1h4v-2h2V8h2V6h2v2h2v3h2v2h4v-1h4v-1h4v-1h3v2h-2v3h-2v3h-2v3h-2v1H12v-1h-2v-3H8v-3H6v-3H4z"/>
+    <path fill="#ffbf77" d="M19 15h10l-5-8z"/>
+    <path fill="#fff1db" d="M6 11l18 5 18-5-7 10H13z"/>
+    <path fill="#c99ae6" d="M24 16l18-5-7 10H13z"/>
+    <path fill="#ffb03b" d="M23 0h2v3h3v2h-3v3h-2V5h-3V3h3z"/>
+    <path fill="#fff4aa" d="M23 3h2v2h-2z"/>
+  </symbol>
 </svg>

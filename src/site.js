@@ -1,5 +1,9 @@
 const byId = id => document.getElementById(id);
 const theme = byId('theme');
+const reduced = matchMedia('(prefers-reduced-motion: reduce)');
+let paused = false;
+try { paused = localStorage.getItem('scenery') === 'paused'; } catch {}
+document.body.classList.add('ready');
 const root = document.documentElement;
 theme.hidden = false;
 theme.setAttribute('aria-pressed', root.classList.contains('night'));
@@ -27,42 +31,61 @@ if (navigator.clipboard) {
     try {
       await navigator.clipboard.writeText(copy.previousElementSibling.textContent);
       feedback.textContent = feedback.dataset.success;
+      byId('contact').classList.add('sent');
     } catch {
       feedback.textContent = feedback.dataset.error;
     }
     clearTimeout(timeout);
-    timeout = setTimeout(() => { feedback.textContent = ''; }, 3000);
+    timeout = setTimeout(() => { feedback.textContent = ''; byId('contact').classList.remove('sent'); }, 3000);
   };
 }
 
-const scene = document.querySelector('.overlook');
-if (scene) {
-  const landscape = scene.querySelector('.wildlife');
-  const friend = scene.querySelector('.friend');
-  const toggle = document.querySelector('.motion');
-  const reduced = matchMedia('(prefers-reduced-motion: reduce)');
-  let paused = false;
-  try { paused = localStorage.getItem('scenery') === 'paused'; } catch {}
-  function clearSignal() {
-    landscape.querySelectorAll('.particle').forEach(light => light.remove());
-  }
-  function motion() {
-    clearSignal();
-    document.body.classList.toggle('still', paused || reduced.matches);
+// Keep navigation within reach without moving the underlying page.
+let docked;
+function dock() {
+  // On phones the clock and the story's return link start just below the nav.
+  const next = scrollY > 16;
+  if (docked === next) return;
+  docked = next;
+  document.body.classList.toggle('docked', docked);
+}
+dock();
+addEventListener('scroll', dock, {passive:true});
+
+const study = document.querySelector('.study');
+if (study) {
+  new IntersectionObserver(([entry]) => {
+    study.classList.toggle('visible', entry.isIntersecting);
+  }).observe(study);
+}
+
+const toggles = document.querySelectorAll('.motion, .snow-pause');
+function motion() {
+  document.body.classList.toggle('still', paused || reduced.matches);
+  document.querySelectorAll('.particle').forEach(light => light.remove());
+  for (const toggle of toggles) {
     toggle.hidden = reduced.matches;
     toggle.title = paused ? toggle.dataset.play : toggle.dataset.pause;
     toggle.setAttribute('aria-label', toggle.title);
   }
+}
+for (const toggle of toggles) {
   toggle.onclick = () => {
     paused = !paused;
     motion();
     try { localStorage.setItem('scenery', paused ? 'paused' : 'active'); } catch {}
   };
-  reduced.addEventListener('change', motion);
-  motion();
+}
+reduced.addEventListener('change', motion);
+motion();
+
+const scene = document.querySelector('.overlook');
+if (scene) {
+  const landscape = scene.querySelector('.wildlife');
+  const friend = scene.querySelector('.friend');
   new IntersectionObserver(([entry]) => {
     scene.classList.toggle('offscreen', !entry.isIntersecting);
-  }, {rootMargin:'-28px 0px 0px'}).observe(scene);
+  }, {rootMargin:'-86px 0px 0px'}).observe(scene);
 
   // Place details in painting coordinates, including when the sides are cropped.
   function scatter(name, points) {
@@ -87,7 +110,7 @@ if (scene) {
     if (paused || reduced.matches) return;
 
     // The star arcs from the robot's antenna to the Needle, then bursts.
-    clearSignal();
+    landscape.querySelectorAll('.particle').forEach(light => light.remove());
     const scale = scene.clientWidth / 1983;
     const particle = (x,y) => {
       const light = document.createElement('i');
@@ -152,7 +175,7 @@ if (head) {
     else if (report.querySelector('strong')) linkTo(report, report.querySelector('strong'), true);
   }
   if (stops.length) {
-    head.append(guide);
+    head.querySelector('.passage').before(guide);
     // Highlight one stop at a time, even with multiple headings on screen.
     let active;
     function updateGuide() {
@@ -166,5 +189,19 @@ if (head) {
     updateGuide();
     addEventListener('scroll', updateGuide, {passive:true});
     addEventListener('resize', updateGuide);
+  }
+}
+
+// Compare durations only within the same operation and unit. Edited text
+// without an explicit duration still works as a plain table.
+for (const row of document.querySelectorAll('.report tbody tr')) {
+  const cells = Array.from(row.querySelectorAll('td')).slice(0, 2);
+  const times = cells.map(cell => {
+    const m = cell.textContent.match(/^([\d,]+(?:\.\d+)?) ms$/);
+    return m ? Number(m[1].replaceAll(',', '')) : NaN;
+  });
+  const max = Math.max(...times);
+  if (times.length === 2 && max > 0) {
+    cells.forEach((cell,i) => cell.style.setProperty('--ratio', times[i] / max));
   }
 }

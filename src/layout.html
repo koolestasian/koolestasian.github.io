@@ -19,6 +19,7 @@
   <script>try { if (localStorage.getItem("theme") === "night") document.documentElement.classList.add("night") } catch {}</script>
   <link rel="stylesheet" href="main.css">
   <script defer src="site.js"></script>
+  <script defer src="whistler.js"></script>
 </head>
 <body class="$kind" id="top">
 $icons
@@ -45,7 +46,21 @@ $icons
     <div class="bottom">
       <a href="$github">$git $githubLabel</a>
       <a href="$linkedin">$linked $linkedinLabel</a>
-      <a class="top" href="#top">$top $up</a>
+      <a class="top" href="#top">$top</a>
+    </div>
+  </div>
+  <div class="mountain">
+    <div class="chalet" aria-hidden="true"></div>
+    <div class="alpine">
+      <canvas width="1080" height="360" role="img" aria-label="$riderAlt"></canvas>
+    </div>
+    <div class="firs" aria-hidden="true"></div>
+    <div class="lift">
+      <button class="ride" type="button" hidden data-ride="$ride" data-jump="$jump" data-pose="$nextPose">
+        <svg viewBox="0 0 28 20" aria-hidden="true"><path fill="#fff" d="M0 19 11 1l6 10 4-6 7 14z"/><path fill="#8e87da" d="m5 16 5-8 2 3 1-1 5 8-6-4-2 2-2-2z"/></svg>
+        <span>$ride</span>
+      </button>
+      <button class="snow-pause" hidden type="button" aria-label="$pauseScenery" data-pause="$pauseScenery" data-play="$playScenery"></button>
     </div>
   </div>
 </footer>
