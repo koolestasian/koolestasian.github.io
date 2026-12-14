@@ -5,6 +5,7 @@ from pathlib import Path
 from string import Template
 from tempfile import TemporaryDirectory
 from urllib.parse import urlsplit, unquote
+import hashlib
 import json
 import re
 
@@ -253,8 +254,19 @@ def build(site, uploads=None):
                 clock=clock if site["timezone"] else "", portrait=portrait, about=about,
                 notes="\n".join(notes), cards="\n".join(cards),
                 primary=f'<a class="primary" href="{destination}">{primary} {icon("arrow")}</a>'))
+    fingerprint(files)
     validate(files, site["email"])
     return files
+
+
+def fingerprint(files):
+    """Version stylesheet and script URLs so a deploy never pairs new pages with cached old code."""
+    versions = {name: hashlib.sha256(files[name]).hexdigest()[:10]
+                for name in ("main.css", "site.js", "replay.js") if name in files}
+    pattern = re.compile(r'((?:href|src)=")(' + "|".join(map(re.escape, versions)) + r')(")')
+    for name, data in files.items():
+        if name.endswith(".html"):
+            files[name] = pattern.sub(lambda m: f"{m[1]}{m[2]}?v={versions[m[2]]}{m[3]}", data.decode()).encode()
 
 
 class Targets(HTMLParser):
