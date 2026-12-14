@@ -4,7 +4,7 @@
   "description": "I study computer science at the University of Washington. I build tests for AI agents and look for ways those tests can miss a failure.",
   "location": "Seattle, WA",
   "timezone": "America/Los_Angeles",
-  "intro": "I study computer science at the University of Washington and build test environments for AI agents.",
+  "intro": "I build counterfactual world models of human behavior at scale. Focusing on behavioral simulation, calibration, sandboxed RL environments, and LLM evals for Agents. ",
   "about": "I study computer science at the University of Washington. At UW’s Applied AI Research Group, I reviewed 90 wrong answers from two vision-language models and documented failures a graduate researcher could reproduce.\n\nI came to UW through South Puget Sound Community College. In Olympia, I listened to students and turned what they told me into legislative briefings.",
   "contact": "",
   "email": "khanh03@uw.edu",
