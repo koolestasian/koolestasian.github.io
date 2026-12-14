@@ -49,3 +49,4 @@
 !/tests/scene.cjs
 !/tests/editor.cjs
 !/tests/fresh.py
+!/tests/publish.py

@@ -1,4 +1,5 @@
-"""Loopback-only editor. No repo browser, arbitrary path writes or Git operations."""
+"""Loopback-only editor. No repo browser or arbitrary path writes.
+Its only Git operation is Publish: commit content/ alone and push main."""
 import argparse
 import base64
 import copy
@@ -6,12 +7,16 @@ import hashlib
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
 import mimetypes
+import os
 import secrets
+import subprocess
+import sys
 import threading
+from pathlib import Path
 from urllib.parse import urlsplit
 import webbrowser
 
-from build import ROOT, CONTENT, MEDIA, build, check_slug, load, photo, read, write_output
+from build import ROOT, CONTENT, MEDIA, ORIGIN, build, check_slug, load, photo, read, write_output
 
 LOCAL = ROOT / ".local"
 ARCHIVE = LOCAL / "hidden.json"
@@ -173,6 +178,77 @@ def change(action, payload):
     return response(model), files
 
 
+BRANCH = "main"
+ACTIONS = "https://github.com/koolestasian/koolestasian.github.io/actions/workflows/pages.yml"
+
+
+def git(*args, timeout=60, check=True):
+    env = {**os.environ, "GIT_TERMINAL_PROMPT": "0", "GCM_INTERACTIVE": "never"}
+    try:
+        result = subprocess.run(["git", *args], cwd=ROOT, env=env, capture_output=True,
+                                text=True, encoding="utf-8", errors="replace", timeout=timeout)
+    except FileNotFoundError:
+        raise ValueError("Git is not installed or not on PATH.") from None
+    except subprocess.TimeoutExpired:
+        raise ValueError(f"git {args[0]} took too long. Check your connection and try again.") from None
+    if check and result.returncode:
+        detail = (result.stderr or result.stdout).strip().splitlines()[-3:]
+        raise ValueError(f"git {args[0]} failed: " + " ".join(detail))
+    return result
+
+
+def pending_changes():
+    """What Publish would send: changed files under content/ and commits not yet on GitHub."""
+    if Path(git("rev-parse", "--show-toplevel").stdout.strip()).resolve() != ROOT:
+        raise ValueError("Publishing needs this folder to be its own Git repository.")
+    branch = git("branch", "--show-current").stdout.strip()
+    if branch != BRANCH:
+        raise ValueError(f"Switch to the {BRANCH} branch to publish. This folder is on '{branch or 'no branch'}'.")
+    files = []
+    status = git("status", "--porcelain=v1", "-z", "--no-renames", "--untracked-files=all", "--", "content")
+    for line in status.stdout.split("\0"):
+        if line[3:].startswith("content/"):
+            files.append({"status": line[:2].strip()[:1], "path": line[3:]})
+    ahead = git("rev-list", "--count", f"origin/{BRANCH}..HEAD", check=False)
+    return {"files": files, "ahead": int(ahead.stdout.strip() or 0) if not ahead.returncode else 0}
+
+
+def publish(payload):
+    if payload.get("revision") != revision(state()):
+        raise ValueError("Files changed since you opened this tab. Copy your edits, then reload.")
+    note = " ".join(str(payload.get("message") or "").split())[:120] or "Update portfolio"
+    pending_changes()  # Right repository and branch before touching the network.
+    if git("diff", "--cached", "--name-only", "--", ".", ":(exclude)content").stdout.strip():
+        raise ValueError("Other files are staged for commit. Publish only sends content/. "
+                         "Commit or unstage those files in a terminal first.")
+    git("fetch", "--quiet", "origin", BRANCH, timeout=90)
+    if git("merge-base", "--is-ancestor", f"origin/{BRANCH}", "HEAD", check=False).returncode:
+        raise ValueError("GitHub has changes this computer doesn't. Run 'git pull' in this folder, then publish.")
+    before = pending_changes()
+    if not before["files"] and not before["ahead"]:
+        raise ValueError("Nothing new to publish. The live site already has your last save.")
+    if before["files"]:
+        # The preview and dist/ reflect the last save. Prove Git's copy rebuilds them exactly.
+        files = build(load())
+        write_output(files)
+        visitor.files = files
+        git("add", "-A", "--", "content")
+        check = subprocess.run([sys.executable, "tests/fresh.py", "--staged"], cwd=ROOT,
+                               capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=300)
+        if check.returncode:
+            git("reset", "-q", "--", "content", check=False)
+            detail = (check.stderr or check.stdout).strip().splitlines()[-2:]
+            raise ValueError("Checks failed, nothing was published: " + " ".join(detail))
+        git("commit", "-q", "-m", note)  # Exactly the index fresh.py just checked: content/ only.
+    commit = git("rev-parse", "--short", "HEAD").stdout.strip()
+    pushed = git("push", "origin", BRANCH, timeout=120, check=False)
+    if pushed.returncode:
+        detail = (pushed.stderr or pushed.stdout).strip().splitlines()[-2:]
+        raise ValueError(f"Saved as local commit {commit}, but GitHub refused the push: {' '.join(detail)} "
+                         "Fix that, then click Publish again.")
+    return {"commit": commit, "files": before["files"], "actions": ACTIONS, "live": ORIGIN}
+
+
 class Handler(BaseHTTPRequestHandler):
     def handle(self):
         try:
@@ -214,7 +290,7 @@ class Handler(BaseHTTPRequestHandler):
         self.send(data, kind or mimetypes.guess_type(key)[0] or "application/octet-stream")
 
     def do_POST(self):
-        if (not self.server.editor or self.path not in ("/load", "/save", "/undo")
+        if (not self.server.editor or self.path not in ("/load", "/save", "/undo", "/changes", "/publish")
                 or self.headers.get("Host") != self.server.host
                 or self.headers.get("Origin") != "http://" + self.server.host
                 or self.headers.get("X-Editor") != TOKEN):
@@ -228,10 +304,14 @@ class Handler(BaseHTTPRequestHandler):
                 if self.path == "/load":
                     result = response(state())
                     visitor.files = build(load())
+                elif self.path == "/changes":
+                    result = pending_changes()
+                elif self.path == "/publish":
+                    result = publish(payload)
                 else:
                     result, visitor.files = change(self.path, payload)
             self.send(encode(result))
-        except (ValueError, OSError, KeyError, TypeError, AttributeError) as error:
+        except (ValueError, OSError, KeyError, TypeError, AttributeError, subprocess.SubprocessError) as error:
             self.send(encode({"error": str(error)}), status=400)
 
 

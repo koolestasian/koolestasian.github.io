@@ -27,6 +27,8 @@ function changed() {
   $('#save').disabled = false;
   $('#undo').disabled = false;
   $('#undo').textContent = 'Discard edits';
+  $('#publish').disabled = true;
+  $('#publish').title = 'Save your edits first';
 }
 window.onbeforeunload = event => {
   if (dirty) {event.preventDefault(); event.returnValue = true;}
@@ -96,8 +98,98 @@ async function request(route) {
   } finally {
     pending = false;
     $('main').inert = false;
+    refreshPublish();
   }
 }
+
+// Publish: commits content/ only, after the same clean-build check as the README, then pushes main.
+async function call(route, body = {}) {
+  const res = await fetch('/' + route, {method:'POST', headers:{
+    'Content-Type':'application/json','X-Editor':$('meta[name=token]').content
+  },body:JSON.stringify(body)});
+  const data = await res.json();
+  if (!res.ok) throw Error(data.error);
+  return data;
+}
+let waiting = null, publishing = false;
+async function refreshPublish() {
+  const b = $('#publish');
+  try {
+    waiting = await call('changes');
+    const count = waiting.files.length;
+    b.disabled = dirty || publishing || !(count || waiting.ahead);
+    b.textContent = count ? 'Publish · ' + count : waiting.ahead ? 'Publish' : 'Live ✓';
+    b.title = dirty ? 'Save your edits first' : count || waiting.ahead ? 'Send your saved changes to the live site'
+      : 'The live site has your last save';
+  } catch (e) {
+    waiting = null;
+    b.disabled = true;
+    b.textContent = 'Publish';
+    b.title = e.message;
+  }
+}
+function describe(file) {
+  const name = file.path.replace(/^content\//,'');
+  const verb = {A:'New',D:'Removed','?':'New'}[file.status] || 'Changed';
+  if (name === 'site.json') return verb + ' · profile, site settings and project list';
+  if (name === 'evidence.json') return verb + ' · evidence links';
+  if (name.startsWith('media/')) return verb + ' · image';
+  const story = name.match(/^(.+)\.story\.txt$/);
+  if (story) {
+    const p = [...site.projects,...model.hidden].find(p => p.slug === story[1]);
+    return verb + ' · ' + (p?.title || story[1]) + ' story';
+  }
+  return verb + ' · ' + name;
+}
+const dialog = $('#publisher');
+dialog.oncancel = e => { if (publishing) e.preventDefault(); };
+$('#publish-cancel').onclick = () => dialog.close();
+$('#publish').onclick = async () => {
+  if (dirty) return message('Save your edits first, then publish.');
+  await refreshPublish();
+  if (!waiting) return message($('#publish').title);
+  $('#publish-files').replaceChildren(...waiting.files.map(f => el('li',describe(f))));
+  if (!waiting.files.length && waiting.ahead)
+    $('#publish-files').append(el('li','A saved update that has not reached GitHub yet'));
+  $('#publish-intro').textContent = 'These saved changes go to GitHub, which updates your public site. ' +
+    'Anyone can see them there. Hidden drafts stay on this computer.';
+  $('#publish-result').textContent = '';
+  $('#publish-result').className = '';
+  $('#publish-note').hidden = !waiting.files.length;
+  $('#publish-go').hidden = false;
+  $('#publish-go').disabled = false;
+  $('#publish-cancel').textContent = 'Cancel';
+  dialog.showModal();
+};
+$('#publish-go').onclick = async () => {
+  const result = $('#publish-result');
+  publishing = pending = true;
+  $('#publish-go').disabled = $('#publish-cancel').disabled = true;
+  result.className = '';
+  result.textContent = 'Checking a clean build, then uploading. This can take a minute…';
+  try {
+    const data = await call('publish',{revision:model.revision,message:$('#publish-message').value});
+    const watch = el('a','Watch the build ↗'), live = el('a','Open live site ↗');
+    Object.assign(watch,{href:data.actions,target:'_blank',rel:'noopener'});
+    Object.assign(live,{href:data.live,target:'_blank',rel:'noopener'});
+    result.className = 'done';
+    result.replaceChildren(el('strong','Published · ' + data.commit),
+      el('span',' GitHub is building it now. It is usually live in about a minute.'), el('br'), watch, live);
+    $('#publish-go').hidden = true;
+    $('#publish-note').hidden = true;
+    $('#publish-message').value = '';
+    $('#publish-cancel').textContent = 'Close';
+    $('#status').textContent = 'Published';
+  } catch (e) {
+    result.className = 'failed';
+    result.textContent = e.message;
+    $('#publish-go').disabled = false;
+  } finally {
+    publishing = pending = false;
+    $('#publish-cancel').disabled = false;
+    refreshPublish();
+  }
+};
 $('#save').onclick = () => request('save');
 $('#undo').onclick = () => {
   if (confirm(dirty ? 'Discard all unsaved edits?' : 'Restore the previous local save, including images and hidden projects?'))

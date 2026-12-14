@@ -20,24 +20,15 @@ Use the arrows to reorder cards and Next links. **Hide as draft** takes the proj
 
 ## Publish when ready
 
-For routine edits, run these from the repo root on `main`. The first time you publish the editor itself, also stage the implementation with `git add -A -- .gitignore README.md build.py edit.py editor src tests` before reviewing the diff.
+Click **Publish** in the studio header. It shows how many saved changes are waiting, for example **Publish · 2**, and reads **Live ✓** when the site already has your last save. Save first, since Publish only sends saved work.
 
-```powershell
-git status --short --branch
-git add -A -- content
-git diff --cached --stat
-git diff --cached -- content
-python tests/fresh.py --staged
-```
+The dialog lists what will go live and takes an optional note. **Publish now** checks a clean build from exactly the files Git will include, commits only `content/`, and pushes `main`. GitHub usually has it live in about a minute. Use **Watch the build ↗** to follow it, then check the [live site](https://koolestasian.github.io/) with Ctrl+Shift+R.
 
-Check the staged files, including any images. If the clean build matches the preview and you want it live, run the commands below. Re-stage and recheck if you edit again.
+Publish stops without changing anything public if checks fail, if GitHub has newer commits (run `git pull` first), or if other files are staged. If the upload itself fails, your change stays as a local commit and **Publish** retries it.
 
-```powershell
-git commit -m "Update portfolio"
-git push origin main
-```
+To publish code changes, such as edits to `src/`, `build.py` or the studio, use a terminal instead. Review the diff, then run `python tests/fresh.py --staged` before committing and pushing.
 
-[Pages](https://github.com/koolestasian/koolestasian.github.io/actions/workflows/pages.yml) builds, checks and publishes only `dist/`. Check the [live site](https://koolestasian.github.io/) afterwards. To roll back a published update with a clean working tree, use `git revert <commit-hash>`, rebuild, review and push the revert.
+[Pages](https://github.com/koolestasian/koolestasian.github.io/actions/workflows/pages.yml) builds, checks and publishes only `dist/`. To roll back a published update with a clean working tree, use `git revert <commit-hash>`, rebuild, review and push the revert.
 
 <details>
 <summary>Files, custom interactions and optional tests</summary>
@@ -46,7 +37,7 @@ git push origin main
 - For a custom interaction put `{{demo}}` between blank lines in a story and add `src/<slug>-demo.html`. That trusted HTML fragment can include local controls and inline JavaScript. Use `$$` for a literal dollar sign. Stage the fragment too. Public source files stay public even if a project is hidden.
 - `content/evidence.json` pins the linked repositories. To reproduce the replay, copy `src/budget_probe.py.txt` as `budget_probe.py` into a separate [teamsim checkout](https://github.com/koolestasian/teamsim/tree/d70053583170a960072337d7136a73a10113aca2). Run `python budget_probe.py` there and compare with `src/budget.json`. The page switches among captured runs.
 - `python build.py` and `python tests/check.py` run offline. `python tests/fresh.py` compares a build from tracked and unignored working files with `dist/`. Add `--staged` to check exactly the index.
-- With Node, Playwright and Chrome available, run `node tests/site.cjs` against the running preview. Set `AXE_PATH` to axe-core's `axe.min.js` for accessibility scans. `python tests/fresh.py --editor` exercises editing in a disposable Git copy. No real clipboard writes.
+- With Node, Playwright and Chrome available, run `node tests/site.cjs` against the running preview. Set `AXE_PATH` to axe-core's `axe.min.js` for accessibility scans. `python tests/fresh.py --editor` exercises editing in a disposable Git copy. `python tests/publish.py` exercises Publish against a disposable repo and a local stand-in for GitHub. No real clipboard writes.
 - The Seattle day and night scenes and project art were generated for this site. The illustrated student is fictional. DM Sans is self-hosted with its OFL license.
 
 </details>

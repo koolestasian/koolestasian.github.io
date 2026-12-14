@@ -16,7 +16,21 @@
   <span id="status" role="status">Loading…</span>
   <button id="undo" disabled>Undo save</button>
   <button id="save" class="solid" disabled>Save &amp; preview</button>
+  <button id="publish" disabled>Publish</button>
 </header>
+<dialog id="publisher" aria-labelledby="publish-title">
+  <h2 id="publish-title">Publish to your live site</h2>
+  <p id="publish-intro"></p>
+  <ul id="publish-files"></ul>
+  <label id="publish-note">Note for this update <span>(optional)</span>
+    <input id="publish-message" maxlength="120" placeholder="Update portfolio" autocomplete="off">
+  </label>
+  <div id="publish-result" role="status"></div>
+  <div class="row actions">
+    <button id="publish-cancel">Cancel</button>
+    <button id="publish-go" class="solid">Publish now</button>
+  </div>
+</dialog>
 <main>
   <section class="tools" aria-label="Editor">
     <nav id="tabs" aria-label="Edit section"></nav>
