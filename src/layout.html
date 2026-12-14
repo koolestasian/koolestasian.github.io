@@ -28,7 +28,7 @@ $icons
   <a class="brand" href="${base}#top" aria-label="$name, $home"><img src="assets/bot.svg" alt="" width="44" height="40"></a>
   <nav aria-label="$mainNav">
     <a href="${base}#work">$work</a>
-    <a href="${base}#about">$aboutNav</a>
+    $nav
     <a href="#contact">$contactNav</a>
     <button id="theme" type="button" hidden aria-label="$theme" aria-pressed="false">$moon $sun</button>
   </nav>
@@ -37,15 +37,14 @@ $icons
 <footer id="contact">
   <div class="wrap">
     <h2>$contactTitle</h2>
-    <p>$contact</p>
+    $contact
     <div class="address">
       <a href="mailto:$email">$email</a>
       <button id="copy-email" hidden aria-label="$copyLabel" title="$copyLabel">$copy</button>
       <span role="status" id="feedback" data-success="$copied" data-error="$copyError"></span>
     </div>
     <div class="bottom">
-      <a href="$github">$git $githubLabel</a>
-      <a href="$linkedin">$linked $linkedinLabel</a>
+      $social
       <a class="top" href="#top">$top</a>
     </div>
   </div>

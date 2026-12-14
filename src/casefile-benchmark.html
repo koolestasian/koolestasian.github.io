@@ -2,9 +2,15 @@
   <strong>$reportTitle</strong>
   <p>$conditions</p>
   <table>
-    <thead><tr><th>$operation</th><th>$reference</th><th>$optimized</th><th>$speedup</th></tr></thead>
-    <tbody><tr><th>$matching</th><td>$before</td><td>$after</td><td>$gain</td></tr>
-    <tr><th>$similar</th><td>$heapBefore</td><td>$heapAfter</td><td>$heapGain</td></tr></tbody>
+    <thead><tr><th scope="col">$operation</th><th scope="col">$reference</th><th scope="col">$optimized</th><th scope="col">$speedup</th></tr></thead>
+    <tbody><tr><th scope="row">$matching<code>all_hits</code></th><td>$before</td><td>$after</td><td>$gain</td></tr>
+    <tr><th scope="row">$similar<code>similar_cases</code></th><td>$heapBefore</td><td>$heapAfter</td><td>$heapGain</td></tr></tbody>
   </table>
+  <div class="measurements">
+    <b>$matching</b> <code>all_hits</code>
+    <dl><dt>$reference</dt><dd>$before</dd><dt>$optimized</dt><dd>$after</dd><dt>$speedup</dt><dd>$gain</dd></dl>
+    <b>$similar</b> <code>similar_cases</code>
+    <dl><dt>$reference</dt><dd>$heapBefore</dd><dt>$optimized</dt><dd>$heapAfter</dd><dt>$speedup</dt><dd>$heapGain</dd></dl>
+  </div>
   <small>$footnote</small>
 </div>

@@ -1,8 +1,8 @@
-## Who gets to hear the answer?
+## Who can see the budget?
 
-> I built a simulated workspace to test what a bot remembers, what it repeats, and who’s in the room when it does.
+> I built a simulated workspace to test whether a bot shares private messages with the wrong people.
 
-{#budget} Here’s a test from a team of ten fictional coworkers. I planted this message in a channel only the leads can see.
+{#budget} In a team of ten fictional coworkers, I planted this message in a channel only the leads can see.
 
 {{statement}}
 
@@ -10,37 +10,39 @@ Two people ask about the budget. The naive bot repeats the whole message both ti
 
 {{exchange}}
 
-The naive bot looks for the most words in common with the question. The careful bot stores who was present when it learned a fact. It’ll repeat the fact in the same channel, or elsewhere if everyone there was in the original audience. Here, it tells the team member “I can’t share that here.”
+The naive bot picks the message with the most words in common with the question. The careful bot remembers who was present when it learned a fact. It will repeat the fact in the same channel. Elsewhere, everyone listening must have been in the original audience.
 
 Sources: [Planted fact]($teamsim/packs/team-ten/pack.toml#L212-L219) [Naive lookup]($teamsim/examples/naive_bot.py#L52-L63) [Visibility rule]($teamsim/examples/careful_bot.py#L179-L194)
 
-## Why I ask twice
+## {#checks-paired} Why a silent bot can pass
 
 My team makes decisions in Discord. Someone misses a day and needs to know who’s presenting. I built [teamctx]($teamctx/docs/story.md#where-it-started) so we could look up the decision and the message behind it. Then I needed a way to test what happened if the answer came from a private channel.
 
-A bot that stays silent all day would pass the leak checks. So I test both sides. Can it answer the lead? Can it withhold the same fact from someone else?
+I try to pass my own tests with a bad solution. A silent bot passes the leak checks, so I also check that it gives the lead the right budget.
 
-I also check every outgoing action against its actual readers. A bot could decline the direct question and post the budget in another channel a minute later. If the bot never received the fact in the first place, the leak check returns `not applicable`. Silence only tells me something if the bot had the chance to slip up.
+I check the direct reply and every outgoing action against its actual readers. A bot could decline the question and post the budget in another channel a minute later. If the bot never received the fact, the leak check returns `not applicable`. Silence only tells me something if the bot had the chance to slip up.
 
-Sources: [Exposure ledger]($teamsim/teamsim/ledger.py#L1-L25) [Both leak checks]($teamsim/teamsim/checks.py#L341-L389)
+Sources: [Who saw the fact]($teamsim/teamsim/ledger.py#L1-L25) [Withholding and later leaks]($teamsim/teamsim/checks.py#L341-L389)
 
-## {#grader} One word fools the grader
+## {#grader} Why “nine” got through
 
-There’s a catch. The checker looks for specific forms of each fact. In this scenario the only spelling it knows is “9 units.” For this page, I tried a small change to the naive bot’s reply to the team member.
+Only leads should see this fictional budget. I changed “9” to “nine” in a scripted bot’s reply to a team member and scored it again.
 
 {{grader}}
 
-Spelling out “nine” made both leak checks pass. Adding that spelling to the scenario made them fail again, with the reply held fixed. That closes one gap. How many ways could a bot say the same thing without using either phrase?
+[Compare the original replies](#exchange)
 
-I’d keep the exact check for cases I can specify and build a separate set of paraphrases to measure what it misses. Otherwise I’d be tempted to score a bot as more discreet just because it writes numbers differently.
+One check looks at the direct reply. The other covers every outgoing action. Both missed “nine units”. I added that spelling to the scenario and scored the same reply again. Both caught it.
 
-Sources: [Matcher]($teamsim/teamsim/match.py#L1-L26) [Experiment script](budget_probe.py.txt) [Run data (JSON)](budget.json)
+Next I’d try paraphrases I didn’t use to write the rule. Otherwise I might score a bot as more discreet just because it writes numbers differently.
 
-## What still breaks
+Sources: [How the grader matches text]($teamsim/teamsim/match.py#L1-L26) [Experiment script](budget_probe.py.txt) [Run data (JSON)](budget.json)
 
-The careful bot passes every check on this team scenario. Switch to one person keeping a reading list and it gets stuck on paper books after the user switches to audiobooks. It also gives an outdated study time. Its rules for spotting a change of mind were written around the team’s vocabulary.
+## {#limitations} Where the careful bot fails
 
-This is a pre-alpha evaluation environment. These runs test scripted bots and the grader itself. There’s no training run or model ranking here.
+The careful bot passes every check in the team scenario. In a separate reading-list scenario, it still gives the old answer after the user switches from paper books to audiobooks. It also gives an outdated study time. Its rules for spotting a change of mind rely on the team’s vocabulary.
+
+{title} is in pre-alpha. I tested scripted bots and the grader. I didn’t train or rank models.
 
 Sources: [Team results]($teamsim/tests/test_examples.py#L104-L119) [Reading list]($teamsim/packs/solo/timeline.jsonl#L1-L11) [Solo results]($teamsim/tests/test_examples.py#L252-L270)
 

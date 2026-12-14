@@ -19,10 +19,17 @@ from urllib.parse import urlsplit
 from urllib.request import Request, urlopen
 import webbrowser
 
-from build import ROOT, CONTENT, MEDIA, ORIGIN, build, check_slug, load, photo, read, write_output
+from html.parser import HTMLParser
+import re
+
+from build import (
+    ROOT, CONTENT, GUIDE, MEDIA, ORIGIN, build, check_slug, load, photo, read, upgrade, write_output,
+)
 
 LOCAL = ROOT / ".local"
 ARCHIVE = LOCAL / "hidden.json"
+PROFILES = LOCAL / "profiles.json"
+EVIDENCE = CONTENT / "evidence.json"
 UNDO = LOCAL / "undo.json"
 SITE = CONTENT / "site.json"
 TOKEN = secrets.token_hex(24)
@@ -44,9 +51,14 @@ def checked(path):
     return path
 
 
+def entries(site):
+    yield from site["projects"]
+    yield from site["pages"]
+
+
 def pictures(site):
     yield site, "portrait"
-    for project in site["projects"]:
+    for project in entries(site):
         yield project, "cover"
 
 
@@ -75,6 +87,9 @@ def state():
                 raise ValueError("Reimport image with the editor.")
             data = checked(CONTENT / "media" / name).read_bytes()
             obj[field] = PREFIX + base64.b64encode(photo(data)).decode()
+    if PROFILES.exists():
+        for index, profile in json.loads(read(PROFILES)):
+            site["profiles"].insert(index, profile)
     hidden = json.loads(read(ARCHIVE)) if ARCHIVE.exists() else []
     return {"site": site, "hidden": hidden}
 
@@ -82,6 +97,9 @@ def state():
 def prepare(model):
     # Hidden records and original filenames never enter public content.
     site = copy.deepcopy(model["site"])
+    profiles = site["profiles"]
+    private = [[i, p] for i, p in enumerate(profiles) if p.get("hidden") or not p.get("url")]
+    site["profiles"] = [p for p in profiles if not p.get("hidden") and p.get("url")]
     uploads = {}
     for obj, field in pictures(site):
         if value := obj.get(field):
@@ -92,19 +110,28 @@ def prepare(model):
             uploads[obj[field]] = data
     generated = build(site, uploads)
     paths = {CONTENT / "media" / key: data for key, data in uploads.items()}
-    used = set()
-    for p in site["projects"]:
+    used = {"writing"}
+    for p in entries(site):
+        if any(key in p for key in ("draftPin", "wasFeatured", "position", "locked", "references")):
+            raise ValueError("Remove private draft fields before including the item.")
         used.add(p["slug"])
         story = p.pop("story").strip()
         if story:
             paths[CONTENT / (p["slug"] + ".story.txt")] = (story + "\n").encode()
     for p in model["hidden"]:
-        check_slug(p["slug"])
-        if p["slug"] in used:
-            raise ValueError(f"URL '{p['slug']}' is already in use. Check hidden projects too.")
+        slug = p["slug"]
+        check_slug(slug)
+        reserved = slug in ("about", "philosophy") or slug.startswith("writing-")
+        if (not p.get("kind") and reserved) or (p.get("kind") == "post" and not slug.startswith("writing-")):
+            raise ValueError("Reserve about, philosophy and writing- URLs for pages and posts.")
+        if slug in used:
+            raise ValueError(f"URL '{p['slug']}' is already in use. Check private drafts too.")
         used.add(p["slug"])
     if model["hidden"]:
         paths[ARCHIVE] = encode(model["hidden"])
+    if private:
+        paths[PROFILES] = encode(private)
+    paths[EVIDENCE] = encode(site.pop("evidence"))
     paths[SITE] = encode(site)
     return paths, generated
 
@@ -124,10 +151,102 @@ def revision(model):
     return digest(json.dumps(model, sort_keys=True, ensure_ascii=False).encode())
 
 
-def response(model):
-    history = json.loads(read(UNDO)) if UNDO.exists() else []
+def history_for(model, rev):
+    if not UNDO.exists():
+        return []
+    history = json.loads(read(UNDO))
+    if not history or history[-1]["after"] == rev:
+        return history
+    # Before pages and profiles existed, the revision excluded the evidence
+    # file and defaulted fields. Migrate only an exact match to the old model.
+    raw = json.loads(read(SITE))
+    if "pages" in raw or "profiles" in raw or PROFILES.exists():
+        return []
+    old = copy.deepcopy(model)
+    old_site = old["site"]
+    for key in ("pages", "profiles", "evidence"):
+        old_site.pop(key)
+    old_site["labels"] = raw["labels"]
+    for record in reversed(history):
+        if record["after"] != revision(old):
+            return []
+        record["after"] = rev
+        before = record["before"]
+        old = copy.deepcopy(before)
+        upgrade(before["site"])["evidence"] = model["site"]["evidence"]
+        rev = revision(before)
+    return history
+
+
+class Labels(HTMLParser):
+    """Name each linkable section of a built story by its heading, summary or opening words."""
+    def __init__(self, ids, html):
+        super().__init__()
+        self.ids, self.open, self.found = ids, [], {}
+        self.feed(html)
+
+    def handle_starttag(self, tag, attrs):
+        attrs = dict(attrs)
+        if attrs.get("id") in self.ids and "data-alias" not in attrs:
+            self.open.append([attrs["id"], tag, 0, []])
+        for item in self.open:
+            item[2] += tag == item[1]
+
+    def handle_endtag(self, tag):
+        for item in list(self.open):
+            item[2] -= tag == item[1]
+            if not item[2]:
+                self.open.remove(item)
+                words = item[3][0] if item[1] in ("section", "details", "div") and item[3] else " ".join(item[3])
+                self.found[item[0]] = words if len(words) <= 64 else words[:61].rsplit(" ", 1)[0] + "…"
+
+    def handle_data(self, data):
+        for item in self.open:
+            if text := " ".join(data.split()):
+                item[3].append(text)
+
+
+def sections(files, site):
+    """Stable section IDs per saved story, for pickers instead of typed URL fragments."""
+    result = {}
+    for p in site["projects"]:
+        page = files.get(p["slug"] + ".html")
+        if not page or p.get("direct"):
+            continue
+        ids = [m for m in re.findall(r"\{#([\w-]+)\}", p["story"])]
+        ids += [i for i in GUIDE.get(p["slug"], ()) if i] + ["results"]
+        labels = Labels(set(ids), page.decode()).found
+        order = list(dict.fromkeys(i for i in re.findall(r' id="([\w-]+)"', page.decode()) if i in labels))
+        result[p["slug"]] = [[i, labels[i]] for i in order]
+    return result
+
+
+def response(model, files):
     rev = revision(model)
-    return {**model, "revision": rev, "undo": bool(history and history[-1]["after"] == rev)}
+    return {**model, "origin": ORIGIN, "revision": rev, "undo": bool(history_for(model, rev)),
+            "sections": sections(files, model["site"])}
+
+
+def cleaned(payload):
+    model = {"site": payload["site"], "hidden": payload["hidden"]}
+    for obj, field in pictures(model["site"]):
+        if obj.get(field):
+            obj[field] = clean_crop(obj[field])
+    for draft in model["hidden"]:
+        if draft.get("cover"):
+            draft["cover"] = clean_crop(draft["cover"])
+    for item in entries(model["site"]):
+        item["story"] = item.get("story", "").strip()
+    return model
+
+
+def private_preview(payload):
+    # Build the selected draft and current edits only in RAM. Each refresh
+    # revokes the previous URL. A save also revokes it, as does a restart.
+    _, files = prepare(cleaned(payload))
+    prefix = "draft-" + secrets.token_urlsafe(24) + "/"
+    visitor.snapshot = (prefix, time.monotonic() + 900, files)
+    return {"prefix": "/" + prefix}
 
 
 def change(action, payload):
@@ -135,23 +254,22 @@ def change(action, payload):
     rev = revision(current)
     if payload["revision"] != rev:
         raise ValueError("Files changed since you opened this tab. Copy your edits, then reload.")
-    history = json.loads(read(UNDO)) if UNDO.exists() else []
-    if history and history[-1]["after"] != rev:
-        history = []
+    history = history_for(current, rev)
+    stale = UNDO.exists() and not history
     if action == "/undo":
         if not history:
             raise ValueError("No matching save to undo. Reload the editor.")
         model = history.pop()["before"]
     else:
-        model = {"site": payload["site"], "hidden": payload["hidden"]}
-        for obj, field in pictures(model["site"]):
-            if obj.get(field):
-                obj[field] = clean_crop(obj[field])
-        for project in model["hidden"]:
-            if project.get("cover"):
-                project["cover"] = clean_crop(project["cover"])
-        for project in model["site"]["projects"]:
-            project["story"] = project.get("story", "").strip()
+        model = cleaned(payload)
+        # An existing story may be unlisted, but switching it to a bare
+        # repository link would silently drop a public URL.
+        old_stories = {p["slug"] for p in current["site"]["projects"] if not p.get("direct")}
+        old_stories.update(p["slug"] for p in current["hidden"]
+                           if p.get("locked") and not p.get("kind") and not p.get("direct"))
+        for p in model["site"]["projects"]:
+            if p["slug"] in old_stories and p.get("direct"):
+                raise ValueError("Keep this saved story URL. Unlist the project to remove it from Home.")
         if revision(model) != rev:
             history.append({"before": current, "after": revision(model)})
 
@@ -165,10 +283,18 @@ def change(action, payload):
         if path not in old and path != UNDO and previous[path] not in (None, new[path]):
             raise ValueError(f"{path.name} already exists. Choose another URL.")
     new[UNDO] = encode(history[-10:]) if history else None
+    if stale:
+        # A code/content upgrade can invalidate Undo. Retain the old local
+        # snapshots privately without applying them over unrelated changes.
+        backup = LOCAL / ("undo-" + digest(previous[UNDO])[:16] + ".json")
+        if not backup.exists():
+            replace(backup, previous[UNDO])
     changed = []
     try:
         for path, data in previous.items():
-            if data != new.get(path):
+            # A text file that differs only in line endings (e.g. saved by a Windows editor) is unchanged.
+            same = data and path.suffix in (".json", ".txt") and data.replace(b"\r\n", b"\n") == new.get(path)
+            if data != new.get(path) and not same:
                 replace(path, new.get(path))
                 changed.append(path)
         if revision(state()) != revision(model):
@@ -178,7 +304,7 @@ def change(action, payload):
         for path in reversed(changed):
             replace(path, previous[path])
         raise
-    return response(model), files
+    return response(model, files), files
 
 
 QUIET = {"creationflags": subprocess.CREATE_NO_WINDOW} if os.name == "nt" else {}
@@ -278,6 +404,14 @@ def publish(payload):
     return {"commit": commit, "files": before["files"], "actions": ACTIONS, "live": ORIGIN}
 
 
+REPORTER = b"""<script>(()=>{if(parent===window)return;
+const y=+new URLSearchParams(location.search).get("y")||0,go=()=>scrollTo({top:y,behavior:"instant"});
+if(y){history.scrollRestoration="manual";addEventListener("DOMContentLoaded",go);addEventListener("load",go)}
+const say=k=>parent.postMessage({studio:k,y:Math.round(scrollY),path:location.pathname},"@STUDIO@");
+let t;addEventListener("scroll",()=>{clearTimeout(t);t=setTimeout(()=>say("scroll"),120)},{passive:true});
+addEventListener("load",()=>setTimeout(()=>say("page"),y?60:0))})()</script>"""
+
+
 class Handler(BaseHTTPRequestHandler):
     def handle(self):
         try:
@@ -313,15 +447,29 @@ class Handler(BaseHTTPRequestHandler):
                 return self.send_error(404)
             data = read(ROOT / "editor" / key).replace("@TOKEN@", TOKEN).replace("@PREVIEW@", preview).encode()
         else:
-            data = visitor.files.get(key)
+            prefix, expires, files = visitor.snapshot
+            if prefix and key.startswith(prefix) and time.monotonic() < expires:
+                key = key[len(prefix):] or "index.html"  # Also names the type: /draft-…/ is HTML.
+                data = files.get(key)
+            else:
+                data = visitor.files.get(key)
             if data is None:
                 return self.send_error(404)
+            theme = re.search(r"[?&]theme=(day|night)\b", self.path)
+            if theme and key.endswith(".html"):
+                night = "true" if theme[1] == "night" else "false"
+                data = data.replace(b"</head>", b'<script>document.documentElement.classList.toggle("night",'
+                                    + night.encode() + b")</script></head>", 1)
+            if key.endswith(".html"):
+                # Preview only, never dist/: inside Studio, report the page and scroll
+                # position so live refreshes keep the visitor's place.
+                data = data.replace(b"</head>", REPORTER.replace(b"@STUDIO@", studio.encode()) + b"</head>", 1)
         kind = {"js": "text/javascript", "webp": "image/webp", "css": "text/css",
                 "html": "text/html", "txt": "text/plain; charset=utf-8"}.get(key.split(".")[-1])
         self.send(data, kind or mimetypes.guess_type(key)[0] or "application/octet-stream")
 
     def do_POST(self):
-        if (not self.server.editor or self.path not in ("/load", "/save", "/undo", "/changes", "/publish", "/quit")
+        if (not self.server.editor or self.path not in ("/load", "/save", "/undo", "/preview", "/changes", "/publish", "/quit")
                 or self.headers.get("Host") != self.server.host
                 or self.headers.get("Origin") != "http://" + self.server.host
                 or self.headers.get("X-Editor") != TOKEN):
@@ -338,14 +486,17 @@ class Handler(BaseHTTPRequestHandler):
                 return
             with LOCK:
                 if self.path == "/load":
-                    result = response(state())
                     visitor.files = build(load())
+                    result = response(state(), visitor.files)
+                elif self.path == "/preview":
+                    result = private_preview(payload)
                 elif self.path == "/changes":
                     result = pending_changes()
                 elif self.path == "/publish":
                     result = publish(payload)
                 else:
                     result, visitor.files = change(self.path, payload)
+                    visitor.snapshot = ("", 0, {})
             self.send(encode(result))
         except (ValueError, OSError, KeyError, TypeError, AttributeError, subprocess.SubprocessError) as error:
             self.send(encode({"error": str(error)}), status=400)
@@ -457,7 +608,8 @@ if __name__ == "__main__":
             stop(info)  # The studio's code changed since it started. Restart it.
     try:
         app, visitor = open_ports(args.port) if args.launch else (server(args.port, True), server(args.port + 1, False))
-        preview = "http://" + visitor.host
+        preview, studio = "http://" + visitor.host, "http://" + app.host
+        visitor.snapshot = ("", 0, {})
         visitor.files = build(load())
         write_output(visitor.files)
     except (OSError, ValueError, KeyError) as error:

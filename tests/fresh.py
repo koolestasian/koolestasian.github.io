@@ -46,8 +46,11 @@ if __name__ == "__main__":
                 raise SystemExit(f"Unexpected public directory {name}")
         for script in ("build.py", "tests/check.py"):
             subprocess.run([sys.executable, script], cwd=dest, check=True)
-        if snapshot(dest / "dist") != snapshot(root / "dist"):
-            raise SystemExit("Git copy differs from dist/. Rebuild and check for missing or unstaged files.")
+        fresh, current = snapshot(dest / "dist"), snapshot(root / "dist")
+        if fresh != current:
+            names = sorted(str(n) for n in fresh.keys() | current.keys() if fresh.get(n) != current.get(n))
+            raise SystemExit("Git copy differs from dist/ in " + ", ".join(names[:8]) +
+                             ". Rebuild and check for missing or unstaged files.")
         print("Fresh Git copy matches dist/ byte for byte.", flush=True)
         if args.editor:
             import os

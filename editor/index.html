@@ -37,14 +37,18 @@
     <div id="message" role="alert" hidden></div>
     <div id="panel"></div>
   </section>
-  <section class="viewer" aria-label="Saved site">
+  <section class="viewer" aria-label="Preview">
     <div class="toolbar">
       <select id="page" aria-label="Preview page"></select>
+      <button id="night" aria-pressed="false">Night</button>
       <button id="phone" aria-pressed="false">Phone</button>
       <a id="open" target="_blank" rel="noopener" href="@PREVIEW@/">Open site ↗</a>
     </div>
-    <div class="frame"><iframe title="Saved visitor preview" src="@PREVIEW@/"></iframe></div>
-    <small>Last saved preview · Only on this computer · Saving never publishes</small>
+    <div class="frame"><iframe title="Visitor preview" src="@PREVIEW@/"></iframe></div>
+    <div class="caption">
+      <span id="preview-state" role="status">Saved locally · Saving never publishes</span>
+      <small id="destination"></small>
+    </div>
   </section>
 </main>
 </body>

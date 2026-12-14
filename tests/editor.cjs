@@ -48,18 +48,22 @@ async function run(browser, editor, visitor) {
   const initial = JSON.parse(before);
   const old = await browser.newPage();
   await old.goto(editor);
-  await old.getByText('Profile',{exact:true}).waitFor();
+  await old.getByRole('button',{name:'Home',exact:true}).waitFor();
   await p.goto(editor);
   assert.equal((await p.request.get(editor+'content/site.json')).status(),404);
   assert.equal((await p.request.post(editor+'save',{data:{}})).status(),403);
+  await btn('Projects');
   await btn('+ Add project');
+  await p.selectOption('[name=target]','home');
   await fill('title','Small & Useful');
   await fill('summary','Testing <b>literal</b> & “quotes”.');
   await fill('link','javascript:void(0)');
+  await btn('Include project');
+  await btn(/^Small & Useful/);
   assert.match((await submit(true)).error,/https/);
   assert.equal(read('content/site.json'),before);
   await fill('link','https://example.org/demo?one=1&two=2');
-  await p.getByLabel('Feature on Home').check();
+  await p.getByLabel('Lead Home with this project').check();
   await submit();
   const v = await browser.newPage();
   await v.goto(visitor);
@@ -68,7 +72,7 @@ async function run(browser, editor, visitor) {
   assert.equal(await v.innerText('h1'),'Small & Useful');
   assert.equal(await v.innerText('.lede'),'Testing <b>literal</b> & “quotes”.');
   assert.equal(await v.getAttribute('.prose a','href'),'https://example.org/demo?one=1&two=2');
-  await old.getByText('Profile',{exact:true}).click();
+  await old.getByRole('button',{name:'Home',exact:true}).click();
   await old.fill('[name=intro]','Older tab');
   await old.click('#save');
   await old.getByText(/Files changed/).waitFor();
@@ -79,10 +83,11 @@ async function run(browser, editor, visitor) {
   await btn('← Projects');
   const position = initial.projects.length ? 1 : 0;
   if (position) await btn('Move Small & Useful down');
-  await btn('Profile');
+  await btn('Home');
   await fill('intro','Intro changed once.');
+  await btn('Profile');
   await fill('name','Editor (Test) Owner');
-  await fill('email','public@example.org');
+  assert(await p.locator('[name=email]').evaluate(el=>el.readOnly));
   await fill('about','First paragraph.\n\nSecond paragraph.');
   // Add a JPEG comment to an in-memory screenshot. Neither name nor metadata should survive.
   const jpeg = await v.screenshot({type:'jpeg'});
@@ -91,6 +96,7 @@ async function run(browser, editor, visitor) {
   await upload({name:'original.jpg',mimeType:'image/jpeg',buffer});
   await fill('portraitAlt','Temporary test image');
   await btn('Site');
+  await p.getByText('Labels and accessibility').click();
   await fill('contactNav','Connect');
   await submit();
   const media = fs.readdirSync('content/media');
@@ -100,8 +106,10 @@ async function run(browser, editor, visitor) {
   for (const file of media) assert(!fs.readFileSync('content/media/'+file).includes(marker));
   await v.goto(visitor);
   assert.equal(await v.innerText('.hero p'),'Intro changed once.');
-  assert.equal(await v.innerText('.address a'),'public@example.org');
+  assert.equal(await v.innerText('.address a'),initial.email);
   assert.equal(await v.innerText('nav a:last-of-type'),'Connect');
+  await v.locator('.portrait').scrollIntoViewIfNeeded();
+  await v.locator('.portrait').evaluate(i=>i.decode());
   assert.equal(await v.locator('.portrait').evaluate(i=>i.naturalWidth),640);
   assert.equal(await v.locator('.project').nth(position).getAttribute('href'),'small-useful.html');
   await v.click('.primary');
@@ -137,9 +145,267 @@ async function run(browser, editor, visitor) {
   await btn('Undo save');
   await p.locator('.pick').filter({hasText:'Small & Useful'}).waitFor();
   assert.equal((await v.goto(visitor+'small-useful.html')).status(),200);
-  if (initial.projects.some(project=>project.slug==='teamsim')) {
-    await p.locator('label select').selectOption('teamsim');
+  // Keep the sixth project off Home while preserving its story URL.
+  await btn(/^Small & Useful/);
+  await p.selectOption('[name=target]','off');
+  await submit();
+  await v.goto(visitor);
+  assert.equal(await v.locator('.project[href="small-useful.html"]').count(),0);
+  assert.equal((await v.goto(visitor+'small-useful.html')).status(),200);
+  await btn('Projects');
+
+  // New links, pins, profiles and stories stay private until explicitly included.
+  await btn('+ Add project');
+  await fill('title','An example repository');
+  await fill('summary','A direct project link.');
+  await fill('link','https://example.org/project');
+  await p.getByText('Repository and evidence',{exact:true}).click();
+  await fill('repository','private-source');
+  await fill('commit','0'.repeat(40));
+  await submit();
+  assert(!read('content/site.json').includes('An example repository'));
+  assert(!read('content/evidence.json').includes('private-source'));
+  await btn('Include project');
+  await submit();
+  await v.goto(visitor);
+  assert.equal(await v.locator('.project[href="https://example.org/project"]').count(),1);
+  assert.equal((await v.goto(visitor+'an-example-repository.html')).status(),404);
+  assert(read('content/evidence.json').includes('private-source'));
+  await btn(/^An example repository/);
+  await btn('Hide as draft');
+  await submit();
+  assert(!read('content/evidence.json').includes('private-source'));
+  await btn('Profile');
+  await btn('+ Hugging Face');
+  let profile = p.locator('#panel details[open]').last();
+  assert(await profile.getByLabel('Show publicly').isDisabled());
+  await submit();
+  // An unconfigured profile never reaches public files or the page.
+  assert(!read('content/site.json').includes('"huggingface"'));
+  assert(JSON.parse(read('.local/profiles.json')).some(([,item])=>item.icon==='huggingface' && !item.url));
+  await v.goto(visitor);
+  assert.equal(await v.locator('use[href="#huggingface"]').count(),0);
+  await btn('+ Google Scholar');
+  profile = p.locator('#panel details[open]').last();
+  await profile.locator('[name=url]').fill('https://example.org/unshared');
+  await profile.getByText(/not a Google Scholar address/).waitFor();
+  await profile.locator('[name=url]').fill('https://scholar.google.com/citations?user=unshared');
+  await submit();
+  assert(!read('content/site.json').includes('unshared'));
+  await p.locator('summary').filter({hasText:'Google Scholar'}).click();
+  profile = p.locator('#panel details[open]').last();
+  await profile.getByLabel('Show publicly').check();
+  for (let i = 0; i < 4; i++) await btn('Move Google Scholar up');
+  await submit();
+  await v.goto(visitor);
+  assert.equal(await v.locator('.actions a:not(.primary)').first().getAttribute('href'),'https://scholar.google.com/citations?user=unshared');
+  await btn('Undo save');
+  await p.locator('main:not([inert])').waitFor();
+  assert(!read('content/site.json').includes('unshared'));
+
+  await btn('Writing');
+  await btn('+ New post');
+  await fill('title','Draft evidence note');
+  await fill('summary','A synthetic test.');
+  await fill('story','A private paragraph. [Read more](https://example.org/)');
+  await fill('published','2026-02-01');
+  await upload('src/assets/study.webp');
+  await submit();
+  const path = 'writing-draft-evidence-note.html';
+  const privateText = 'A private paragraph.';
+  assert(!read('content/site.json').includes('Draft evidence note'));
+  assert(!fs.existsSync('dist/'+path));
+  assert(!fs.existsSync('dist/writing.html'));
+  const mediaNames = fs.readdirSync('content/media');
+  await btn('Preview edits');
+  const frame = p.frameLocator('iframe');
+  await frame.getByText(/A private paragraph/).waitFor();
+  const draftURL = await p.getAttribute('#open','href');
+  assert(draftURL.includes('/draft-'));
+  assert.equal(await p.innerText('#destination'),'https://koolestasian.github.io/'+path);
+  assert.equal((await v.goto(visitor+path)).status(),404);
+  assert.deepEqual(mediaNames,fs.readdirSync('content/media'));
+  assert.equal((await p.request.get(visitor+await frame.locator('img.cover').getAttribute('src'))).status(),404);
+  await btn('Phone');
+  await btn('Night');
+  await frame.locator('html.night').waitFor();
+  await btn('Night');
+  await btn('Phone');
+  await btn('Include post');
+  await submit();
+  assert.equal((await p.request.get(draftURL)).status(),404);
+  await v.goto(visitor+'writing.html');
+  assert((await v.innerText('.post')).includes('Draft evidence note'));
+  assert(read('dist/'+path).includes(privateText));
+  verify();
+  await btn(/^Draft evidence note/);
+  assert(await p.locator('[name=slug]').evaluate(el=>el.readOnly));
+  await btn('Hide as draft');
+  await submit();
+  assert(!fs.existsSync('dist/'+path));
+  assert(!fs.existsSync('dist/writing.html'));
+  assert(!fs.existsSync('content/writing-draft-evidence-note.story.txt'));
+  assert.deepEqual(mediaNames,fs.readdirSync('content/media'));
+  verify();
+  for (const name of git('ls-files').split('\n').filter(name=>name && !name.startsWith('tests/')))
+    assert(!fs.readFileSync(name).includes(privateText),name+' holds draft text');
+
+  // Several posts, a long title, a duplicate URL and a link to a project that is later hidden.
+  const longTitle = 'A deliberately long synthetic title that keeps going so the archive, byline and phone layout must wrap it';
+  for (const [title,date,related] of [['Second synthetic post','2026-03-01',true],[longTitle,'2026-04-01',false],['Second synthetic post','2026-04-02',false]]) {
+    await btn('Writing');
+    await btn('+ New post');
+    await fill('title',title);
+    await fill('summary','Synthetic summary.');
+    await fill('story','Synthetic body text.');
+    await fill('published',date);
+    if (related) {
+      await fill('updated','2026-03-09');
+      await p.getByText('Related projects',{exact:true}).click();
+      await p.getByLabel('Small & Useful').check();
+    }
+    await btn('Include post');
+  }
+  await p.locator('#message').filter({hasText:'Choose a unique URL name'}).waitFor();
+  await btn('Remove post');
+  await submit();
+  await v.goto(visitor);
+  // Latest names the newest dated item, and the page hides it once it is no longer recent.
+  assert((await v.innerText('.latest')).includes(longTitle));
+  assert.equal(await v.locator('.latest').isHidden(),Date.now() > Date.parse('2026-04-01') + 91*864e5);
+  await v.goto(visitor+'writing.html');
+  assert.deepEqual(await v.locator('.post h2').allInnerTexts(),[longTitle,'Second synthetic post']);
+  assert.equal(await v.evaluate(()=>document.documentElement.scrollWidth),await v.evaluate(()=>innerWidth));
+  await v.goto(visitor+'writing-second-synthetic-post.html');
+  assert.equal(await v.locator('time[datetime="2026-03-09"]').count(),1);
+  assert.equal(await v.locator('.related a[href="small-useful.html"]').count(),1);
+  await v.goto(visitor+'small-useful.html');
+  assert.equal(await v.locator('.related a[href="writing-second-synthetic-post.html"]').count(),1);
+  await btn('Projects');
+  await btn(/^Small & Useful/);
+  await btn('Hide as draft');
+  await submit();
+  await v.goto(visitor+'writing-second-synthetic-post.html');
+  assert.equal(await v.locator('a[href*="small-useful"]').count(),0);
+  assert(!read('content/site.json').includes('small-useful'));
+  await btn(/^Small & Useful/);
+  await btn('Restore project');
+  await submit();
+  await v.goto(visitor+'writing-second-synthetic-post.html');
+  assert.equal(await v.locator('.related a[href="small-useful.html"]').count(),1);
+  verify();
+  await btn('Writing');
+  for (const title of [longTitle,'Second synthetic post']) {
+    await btn(new RegExp('^'+title.slice(0,20)));
+    await btn('Hide as draft');
+  }
+  await submit();
+  assert(!fs.existsSync('dist/writing.html'));
+
+  await btn('Pages');
+  await btn('+ Draft About');
+  assert.equal(await p.inputValue('[name=story]'),JSON.parse(read('content/site.json')).about);
+  await fill('summary','A local example.');
+  await fill('story','A synthetic body for testing the About page.');
+  await btn('Include page');
+  await btn('+ Draft Philosophy');
+  await fill('summary','An example decision.');
+  await fill('story','More synthetic prose for this test.');
+  await btn('Include page');
+  await submit();
+  assert(read('dist/about.html').includes('id="philosophy"'));
+  assert(!fs.existsSync('dist/philosophy.html'));
+  await btn(/^Philosophy/);
+  await p.getByLabel('Give Philosophy a separate page').check();
+  await submit();
+  assert(read('dist/philosophy.html').includes('More synthetic prose'));
+  await btn('Hide as draft');
+  await btn(/^About me/);
+  await btn('Hide as draft');
+  await submit();
+  assert(!fs.existsSync('dist/about.html'));
+  assert(!fs.existsSync('dist/philosophy.html'));
+  console.log('Passed unlisting, direct links, private sources, profiles, post preview, images, page navigation and removal');
+
+  // Live preview: unsaved edits appear beside the form, keep the scroll position and touch no files.
+  const savedSite = read('content/site.json');
+  await btn('Home');
+  await fill('intro','A live preview check before any save.');
+  const live = p.frameLocator('iframe');
+  await live.getByText('A live preview check before any save.').waitFor();
+  assert((await p.getAttribute('#open','href')).includes('/draft-'));
+  assert.equal(await p.innerText('#preview-state'),'Live preview · Private until you save');
+  const shown = p.frames().find(f=>f.url().includes('/draft-'));
+  await shown.evaluate(()=>scrollTo({top:900,behavior:'instant'}));
+  await p.waitForTimeout(400);
+  await fill('intro','A second live check that keeps the scroll position.');
+  await live.getByText('A second live check').waitFor();
+  assert(await p.frames().find(f=>f.url().includes('/draft-')).evaluate(()=>scrollY) > 800);
+  await fill('intro','');
+  await p.locator('#preview-state.danger').filter({hasText:/^Preview paused/}).waitFor();
+  assert.equal(read('content/site.json'),savedSite);
+  assert(!read('dist/index.html').includes('live preview check'));
+  await btn('Discard edits');
+  await p.locator('main:not([inert])').waitFor();
+  assert(!(await p.getAttribute('#open','href')).includes('/draft-'));
+
+  // Dropping an image on an image field crops it like a chosen file; other drops are ignored.
+  await btn('Profile');
+  const image = fs.readFileSync('src/assets/study.webp').toString('base64');
+  const drop = async (target,type) => {
+    const data = await p.evaluateHandle(([b64,type])=>{
+      const d = new DataTransfer();
+      d.items.add(new File([Uint8Array.from(atob(b64),c=>c.charCodeAt(0))],'drop',{type}));
+      return d;
+    },[image,type]);
+    await target.dispatchEvent('dragover',{dataTransfer:data});
+    await target.dispatchEvent('drop',{dataTransfer:data});
+  };
+  const portrait = p.locator('#panel div:has(> .row > .upload)').first();
+  await drop(portrait,'application/pdf');
+  await p.getByText('Drop a JPEG, PNG or WebP image.').waitFor();
+  await drop(portrait,'image/webp');
+  await portrait.locator('canvas').waitFor();
+  await live.locator('img.portrait').waitFor();
+  await btn('Discard edits');
+  await p.locator('main:not([inert])').waitFor();
+
+  // Drag a project below the next one; the saved order follows, and Undo restores it.
+  await btn('Projects');
+  const names = async () => p.locator('[data-drag=projects] .pick > span:not(.thumb)').evaluateAll(s=>s.map(e=>e.firstChild.textContent));
+  const startOrder = await names();
+  if (startOrder.length > 1) {
+    const from = await p.locator('[data-drag=projects] .grip').first().boundingBox();
+    const to = await p.locator('[data-drag=projects]').nth(1).boundingBox();
+    await p.mouse.move(from.x+from.width/2,from.y+from.height/2);
+    await p.mouse.down();
+    await p.mouse.move(from.x+from.width/2,to.y+to.height*0.8,{steps:8});
+    await p.mouse.up();
+    assert.deepEqual(await names(),[startOrder[1],startOrder[0],...startOrder.slice(2)]);
     await submit();
+    assert.deepEqual(JSON.parse(read('content/site.json')).projects.slice(0,2).map(x=>x.title),[startOrder[1],startOrder[0]]);
+    await btn('Undo save');
+    await p.locator('main:not([inert])').waitFor();
+    assert.equal(read('content/site.json'),savedSite);
+  }
+  await btn('Profile');
+  assert.equal(await p.locator('[data-drag=profiles] summary .grip').count(),await p.locator('[data-drag=profiles]').count());
+  console.log('Passed live preview with kept scroll, paused preview on errors, image drop and drag reordering');
+  await btn('Projects');
+  if (initial.projects.some(project=>project.slug==='teamsim')) {
+    // Lead with a section chosen from stable IDs, undo it, then lead with the project.
+    await btn('Home');
+    await p.selectOption('[name=lead]','teamsim#grader');
+    await submit();
+    await v.goto(visitor);
+    assert.equal(await v.getAttribute('.primary','href'),'teamsim.html#grader');
+    await btn('Undo save');
+    await p.locator('main:not([inert])').waitFor();
+    await v.goto(visitor);
+    assert.equal(await v.getAttribute('.primary','href'),'#work');
+    await p.selectOption('[name=lead]','teamsim#');
+    await submit();
+    await btn('Projects');
     const order = JSON.parse(read('content/site.json')).projects;
     await p.locator('.pick').nth(order.findIndex(p=>p.slug==='teamsim')).click();
     await btn('Hide as draft');
@@ -154,7 +420,7 @@ async function run(browser, editor, visitor) {
     checkVisitor();
   }
   await btn('Projects');
-  while (await p.locator('label select option').count()>1) {
+  while (await p.locator('.line button[aria-label^="Move "]').count()) {
     await p.locator('.pick').first().click();
     await btn('Hide as draft');
   }
@@ -168,19 +434,89 @@ async function run(browser, editor, visitor) {
   console.log('Passed editor lifecycle, privacy, stale edits, validation, image crops, feature fallback, direct links and undo');
 }
 
-(async()=>{
-  const proc = spawn(python,['edit.py','--no-open','--port','44264'],{stdio:['ignore','pipe','inherit']});
-  let browser;
+// Undo snapshots saved by the previous Studio, before pages and profiles existed.
+const LEGACY = `
+import copy, json, sys
+sys.argv = ["edit.py"]
+import edit
+raw = json.load(open("content/site.json", encoding="utf-8"))
+for key in ("pages", "profiles"):
+    raw.pop(key)
+raw["linkedin"] = "https://www.linkedin.com/in/example/"
+json.dump(raw, open("content/site.json", "w", encoding="utf-8"), indent=2, ensure_ascii=False)
+old = edit.state()
+for key in ("pages", "profiles", "evidence"):
+    old["site"].pop(key)
+old["site"]["labels"] = raw["labels"]
+before = copy.deepcopy(old)
+before["site"]["intro"] = "Legacy intro"
+json.dump([{"before": before, "after": edit.revision(old)}], open(".local/undo.json", "w", encoding="utf-8"))
+`;
+async function start(port) {
+  const proc = spawn(python,['edit.py','--no-open','--port',String(port)],{stdio:['ignore','pipe','inherit']});
+  const started = await Promise.race([
+    once(proc.stdout,'data').then(([data])=>data),
+    once(proc,'exit').then(()=>{ throw Error('Could not start test editor on port '+port+'.'); })
+  ]);
+  const [,editor,,visitor] = started.toString().split(/\s+/);
+  return {proc,editor,visitor};
+}
+async function legacy(browser) {
+  fs.rmSync('.local/profiles.json',{force:true});
+  execFileSync(python,['-c',LEGACY]);
+  const {proc,editor,visitor} = await start(44266);
   try {
-    const started = await Promise.race([
-      once(proc.stdout,'data').then(([data])=>data),
-      once(proc,'exit').then(()=>{ throw Error('Could not start test editor on port 44264.'); })
-    ]);
-    browser = await chromium.launch({channel:'chrome'});
-    const [,editor,,visitor] = started.toString().split(/\s+/);
-    await run(browser,editor,visitor);
+    const p = await browser.newPage();
+    p.on('dialog',d=>d.accept());
+    await p.goto(editor);
+    const undo = p.getByRole('button',{name:'Undo save'});
+    await undo.and(p.locator(':enabled')).waitFor({timeout:5000});
+    const undone = p.waitForResponse(r=>r.url()===editor+'undo');
+    await undo.click();
+    const result = await undone;
+    assert(result.ok(),(await result.json()).error);
+    await p.locator('main:not([inert])').waitFor();
+    const saved = JSON.parse(read('content/site.json'));
+    assert.equal(saved.intro,'Legacy intro');
+    assert.deepEqual(saved.pages,[]);
+    assert(saved.profiles.some(item=>item.url==='https://www.linkedin.com/in/example/'));
+    assert(!fs.existsSync('.local/undo.json'));
+    const v = await browser.newPage();
+    await v.goto(visitor);
+    assert.equal(await v.innerText('.hero p'),'Legacy intro');
+    // A snapshot that no longer matches is kept privately, never applied or lost.
+    const stale = JSON.stringify([{before:{site:saved,hidden:[]},after:'0'.repeat(64)}]);
+    fs.writeFileSync('.local/undo.json',stale);
+    await p.reload();
+    await p.getByRole('button',{name:'Home',exact:true}).click();
+    await p.fill('[name=intro]','After the upgrade.');
+    const saving = p.waitForResponse(r=>r.url()===editor+'save');
+    await p.getByRole('button',{name:'Save & preview'}).click();
+    assert((await saving).ok());
+    await p.locator('main:not([inert])').waitFor();
+    const backups = fs.readdirSync('.local').filter(name=>/^undo-[0-9a-f]{16}\.json$/.test(name));
+    assert.equal(backups.length,1);
+    assert.equal(read('.local/'+backups[0]),stale);
+    assert.equal(JSON.parse(read('.local/undo.json')).length,1);
+    verify();
+    console.log('Passed legacy undo snapshots and private backup of a stale history');
   } finally {
     proc.kill();
+  }
+}
+
+(async()=>{
+  let browser, proc;
+  try {
+    const first = await start(44264);
+    proc = first.proc;
+    browser = await chromium.launch({channel:'chrome'});
+    await run(browser,first.editor,first.visitor);
+    proc.kill();
+    await once(proc,'exit');
+    await legacy(browser);
+  } finally {
+    proc?.kill();
     await browser?.close();
   }
 })().catch(e=>{console.error(e);process.exitCode=1});

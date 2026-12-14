@@ -1,6 +1,6 @@
 const $ = selector => document.querySelector(selector);
 const panel = $('#panel'), frame = $('iframe'), origin = new URL(frame.src).origin;
-let model, site, dirty = false, section = 'Projects', editing, pending = false;
+let model, site, dirty = false, section = 'Home', editing, pending = false;
 const el = (tag, text, className) => {
   const item = document.createElement(tag);
   if (text) item.textContent = text;
@@ -29,27 +29,124 @@ function changed() {
   $('#undo').textContent = 'Discard edits';
   $('#publish').disabled = true;
   $('#publish').title = 'Save your edits first';
+  schedulePreview();
 }
 window.onbeforeunload = event => {
   if (dirty) {event.preventDefault(); event.returnValue = true;}
 };
 
+const entries = () => [...site.projects,...site.pages];
+const allItems = () => [...entries(),...model.hidden];
+const privateItem = item => model.hidden.includes(item);
+const isPage = item => Boolean(item.kind);
+const pagePath = item => {
+  if (!item || !item.slug) return '/';
+  if (item.direct) return '/#work';
+  if (item.kind === 'philosophy' && !item.standalone) return '/about.html#philosophy';
+  return '/' + item.slug + '.html';
+};
+const urlLabel = item => item?.direct ? item.link || 'Direct link' : pagePath(item);
+let night = false, previewPath = '/', previewPrefix = '', seen = {path:'', y:0};
+const fileOf = path => (path.split('#')[0] || '/').replace(/\/index\.html$/,'/');
+function renderPreview(keep = false) {
+  const [file, anchor] = previewPath.split('#');
+  // A live refresh of the same page returns to where the visitor had scrolled.
+  const y = keep && seen.path === fileOf(previewPath) ? seen.y : 0;
+  const query = '?theme=' + (night ? 'night' : 'day') + '&preview=' + Date.now() + (y ? '&y=' + y : '');
+  frame.src = origin + previewPrefix + file + query + (anchor && !y ? '#' + anchor : '');
+  $('#open').href = origin + previewPrefix + previewPath;
+  $('#open').textContent = previewPrefix ? 'Open preview ↗' : 'Open site ↗';
+  $('#destination').textContent = new URL(previewPath,model.origin).href;
+  previewState(previewPrefix ? 'Live preview · Private until you save' : 'Saved site · Saving never publishes');
+}
+function previewState(text, problem = false) {
+  $('#preview-state').textContent = text;
+  $('#preview-state').classList.toggle('danger',problem);
+}
 function showPage(path) {
   const select = $('#page');
   select.value = path;
   if (!select.value) select.value = '/';
-  // A new frame URL also refreshes an already-open page after a save.
-  const [file, anchor] = select.value.split('#');
-  frame.src = origin + file + '?preview=' + Date.now() + (anchor ? '#' + anchor : '');
-  $('#open').href = origin + select.value;
+  previewPath = select.value;
+  // Unsaved edits: rebuild, since a private preview expires 15 minutes after the last one.
+  if (previewPrefix) schedulePreview(0); else renderPreview();
+}
+// The preview reports its page and scroll position (see REPORTER in edit.py).
+addEventListener('message', e => {
+  if (e.origin !== origin || e.source !== frame.contentWindow || !['page','scroll'].includes(e.data?.studio)) return;
+  const path = String(e.data.path).replace(/^\/draft-[\w-]+/,'').replace(/\/index\.html$/,'/') || '/';
+  seen = {path, y:Math.max(0,Math.min(1e7,Math.round(+e.data.y || 0)))};
+  if (path !== fileOf(previewPath)) {
+    // The visitor followed a link inside the preview: refresh that page from now on.
+    previewPath = path;
+    $('#page').value = path;
+    $('#destination').textContent = new URL(path,model.origin).href;
+  }
+});
+// Live preview: every edit rebuilds the site in memory, a moment after typing stops.
+let previewTimer, previewing = false, again = false, generation = 0;
+function schedulePreview(delay = 350) {
+  clearTimeout(previewTimer);
+  previewTimer = setTimeout(livePreview,delay);
+}
+function draftModel(item) {
+  const draft = structuredClone(model);
+  if (item && model.hidden.includes(item)) {
+    if (item.kind === 'philosophy' && !site.pages.some(p=>p.kind === 'about')) {
+      const about = draft.hidden.find(p=>p.kind === 'about');
+      if (!about) throw Error('Start an About page before previewing Philosophy.');
+      include(draft,about);
+    }
+    include(draft,draft.hidden.find(p=>p.slug === item.slug && p.kind === item.kind));
+  }
+  return draft;
+}
+async function livePreview() {
+  if (!model || pending) return;
+  if (previewing) {again = true; return;}
+  previewing = true;
+  const started = generation;
+  try {
+    previewState('Updating preview…');
+    const {prefix} = await call('preview',draftModel(editing));
+    if (started !== generation) return;  // A save or reload replaced the model meanwhile.
+    previewPrefix = prefix.slice(0,-1);
+    renderPreview(true);
+  } catch(e) {
+    if (started === generation) previewState('Preview paused · ' + e.message, true);
+  } finally {
+    previewing = false;
+    if (again) {again = false; schedulePreview(0);}
+  }
 }
 function pages() {
   const select = $('#page');
   select.replaceChildren();
-  for (const [label,path] of [['Home','/'],['Work','/#work'],['About','/#about'],['Contact','/#contact'],
-       ...site.projects.map(p => [p.title,'/'+p.slug+'.html'])]) select.add(new Option(label,path));
+  const options = [['Home','/'],['Work','/#work'],['About','/#about'],['Contact','/#contact']];
+  for (const p of entries()) {
+    if (p.direct) continue;
+    if (p.kind === 'post' && !options.some(([,url]) => url === '/writing.html'))
+      options.push(['Writing','/writing.html']);
+    options.push([p.title,pagePath(p)]);
+    if (p.slug === site.featured && p.featureAnchor)
+      options.push([p.title + ' · featured section',pagePath(p) + '#' + p.featureAnchor]);
+  }
+  for (const [label,path] of options) select.add(new Option(label,path));
 }
 $('#page').onchange = e => showPage(e.target.value);
+$('#night').onclick = () => {
+  night = !night;
+  $('#night').setAttribute('aria-pressed',night);
+  if (previewPrefix) schedulePreview(0); else renderPreview(true);
+};
+async function previewEdit(item) {
+  previewPath = pagePath(item);
+  $('#page').value = previewPath;
+  seen = {path:'', y:0};
+  clearTimeout(previewTimer);
+  await livePreview();
+  if (matchMedia('(max-width:850px)').matches) $('.viewer').scrollIntoView();
+}
 const box = $('.frame');
 function fit() {
   const width = box.classList.contains('mobile') ? box.clientWidth : Math.max(1280,box.clientWidth);
@@ -84,15 +181,25 @@ async function request(route) {
     const path = $('#page').value || '/';
     model = data;
     site = model.site;
-    savedSlugs = [...site.projects,...model.hidden].map(p => p.slug);
-    editing = [...site.projects,...model.hidden].find(p => p.slug === slug);
+    savedSlugs = entries().map(p=>p.slug);
+    publishedStories = site.projects.filter(p=>!p.direct).map(p=>p.slug);
+    for (const p of model.hidden) {
+      if (p.locked) {
+        savedSlugs.push(p.slug);
+        if (!p.kind && !p.direct) publishedStories.push(p.slug);
+      }
+    }
+    editing = allItems().find(p => p.slug === slug);
     dirty = false;
+    generation++;
+    clearTimeout(previewTimer);
+    previewPrefix = '';
     $('#status').textContent = route === 'save' ? 'Saved locally' : 'Local only';
     $('#save').disabled = true;
     $('#undo').disabled = !model.undo;
     $('#undo').textContent = 'Undo save';
     pages();
-    showPage(editing && site.projects.includes(editing) ? '/' + slug + '.html' : path);
+    showPage(editing && !privateItem(editing) ? pagePath(editing) : path);
     draw();
   } catch (e) {
     message(e.message);
@@ -138,7 +245,7 @@ function describe(file) {
   if (name.startsWith('media/')) return verb + ' · image';
   const story = name.match(/^(.+)\.story\.txt$/);
   if (story) {
-    const p = [...site.projects,...model.hidden].find(p => p.slug === story[1]);
+    const p = allItems().find(p => p.slug === story[1]);
     return verb + ' · ' + (p?.title || story[1]) + ' story';
   }
   return verb + ' · ' + name;
@@ -211,13 +318,15 @@ function field(obj, key, title, rows = 0, help = '', parent = panel) {
   parent.append(label);
   return input;
 }
-function choose(obj,key,label,options) {
+function choose(obj,key,label,options,parent = panel) {
   const wrap = el('label',label), select = el('select');
   for (const [value,text] of options) select.add(new Option(text,value));
-  select.value = obj[key];
+  select.name = key;
+  select.value = obj[key] || '';
   select.onchange = () => {obj[key] = select.value; changed();};
   wrap.append(select);
-  panel.append(wrap);
+  parent.append(wrap);
+  return select;
 }
 
 function photo(obj, key, alt, title) {
@@ -243,205 +352,647 @@ function photo(obj, key, alt, title) {
       obj[key] = obj[alt] = '';
       changed(); render();
     }));
-    block.append(controls,el('small','Only the crop is saved. Choose the original again to reframe.'));
+    block.append(controls,el('small','Or drop an image here. Only the crop is saved. Choose the original again to reframe.'));
     if (obj[key]) field(obj,alt,'Image description',0,square ? 'Defaults to your name.' : 'Leave blank for decorative art.',block);
-    file.onchange = async () => {
-      if (!file.files.length) return;
-      try {
-        const img = await createImageBitmap(file.files[0]);
-        const canvas = el('canvas','','photo' + (square ? ' square' : ''));
-        canvas.width = square ? 640 : 1215;
-        canvas.height = square ? 640 : 600;
-        const ctx = canvas.getContext('2d',{alpha:false});
-        const sliders = el('div');
-        function range(name,start,min,max) {
-          const label = el('label',name), input = el('input');
-          Object.assign(input,{type:'range',min,max,value:start,oninput:crop});
-          label.append(input); sliders.append(label);
-          return input;
-        }
-        const zoom = range('Zoom',100,100,400), x = range('Horizontal',50,0,100), y = range('Vertical',50,0,100);
-        function crop() {
-          const scale = Math.max(canvas.width/img.width,canvas.height/img.height)*zoom.value/100;
-          const w = img.width*scale, h = img.height*scale;
-          ctx.fillStyle = '#f4effd';
-          ctx.fillRect(0,0,canvas.width,canvas.height);
-          ctx.drawImage(img,(canvas.width-w)*x.value/100,(canvas.height-h)*y.value/100,w,h);
-          const data = canvas.toDataURL('image/webp',0.87);
-          if (!data.startsWith('data:image/webp;')) throw Error('Use a browser that can export WebP, such as Chrome.');
-          obj[key] = data;
-          changed();
-        }
-        crop();
-        render();
-        block.querySelector('img').replaceWith(canvas,sliders);
-      } catch(e) { message('Could not crop this file. Choose JPEG, PNG or WebP. ' + e.message); }
-    };
+    file.onchange = () => {if (file.files.length) use(file.files[0]);};
+  }
+  block.ondragover = e => {
+    if (!e.dataTransfer.types.includes('Files')) return;
+    e.preventDefault();
+    e.dataTransfer.dropEffect = 'copy';
+    block.classList.add('over');
+  };
+  block.ondragleave = e => {if (!block.contains(e.relatedTarget)) block.classList.remove('over');};
+  block.ondrop = e => {
+    if (!e.dataTransfer.files.length) return;
+    e.preventDefault();
+    block.classList.remove('over');
+    const dropped = [...e.dataTransfer.files].find(f=>/^image\/(jpeg|png|webp)$/.test(f.type));
+    if (dropped) {message(); use(dropped);}
+    else message('Drop a JPEG, PNG or WebP image.');
+  };
+  async function use(source) {
+    try {
+      const img = await createImageBitmap(source);
+      const canvas = el('canvas','','photo' + (square ? ' square' : ''));
+      canvas.width = square ? 640 : 1215;
+      canvas.height = square ? 640 : 600;
+      const ctx = canvas.getContext('2d',{alpha:false});
+      const sliders = el('div');
+      function range(name,start,min,max) {
+        const label = el('label',name), input = el('input');
+        Object.assign(input,{type:'range',min,max,value:start,oninput:crop});
+        label.append(input); sliders.append(label);
+        return input;
+      }
+      const zoom = range('Zoom',100,100,400), x = range('Horizontal',50,0,100), y = range('Vertical',50,0,100);
+      function crop() {
+        const scale = Math.max(canvas.width/img.width,canvas.height/img.height)*zoom.value/100;
+        const w = img.width*scale, h = img.height*scale;
+        ctx.fillStyle = '#f4effd';
+        ctx.fillRect(0,0,canvas.width,canvas.height);
+        ctx.drawImage(img,(canvas.width-w)*x.value/100,(canvas.height-h)*y.value/100,w,h);
+        const data = canvas.toDataURL('image/webp',0.87);
+        if (!data.startsWith('data:image/webp;')) throw Error('Use a browser that can export WebP, such as Chrome.');
+        obj[key] = data;
+        changed();
+      }
+      crop();
+      render();
+      block.querySelector('img').replaceWith(canvas,sliders);
+    } catch(e) { message('Could not crop this file. Choose JPEG, PNG or WebP. ' + e.message); }
   }
   render();
 }
+// A file dropped outside an image field would replace Studio and lose unsaved edits.
+addEventListener('dragover', e => {
+  if (e.defaultPrevented || !e.dataTransfer.types.includes('Files')) return;
+  e.preventDefault();
+  e.dataTransfer.dropEffect = 'none';
+});
+addEventListener('drop', e => {if (!e.defaultPrevented && e.dataTransfer.types.includes('Files')) e.preventDefault();});
 
-function profile() {
-  panel.append(el('h2','Profile'),el('p','Your name and contact details update across the site.'));
-  field(site,'name','Display name',0,'Parentheses pick up the accent color.');
-  field(site,'intro','Introduction',4);
-  field(site,'location','Location');
-  field(site,'timezone','Clock time zone',0,'Leave blank to hide the clock.');
-  field(site,'about','About',9,'Blank lines separate paragraphs. Project-specific notes live with each project.');
-  photo(site,'portrait','portraitAlt','About portrait');
-  panel.append(el('h3','Contact'));
-  field(site,'contact','Invitation',3);
-  field(site,'email','Public email');
-  field(site,'github','GitHub profile');
-  field(site,'linkedin','LinkedIn profile');
-}
-
-function settings() {
-  panel.append(el('h2','Site'),el('p','Choose a color pairing for day and night.'));
-  choose(site,'palette','Accent',[['iris','Iris · original'],['tide','Tide · deep teal'],['berry','Berry · rose']]);
-  field(site,'tagline','Browser title after your name');
-  field(site,'description','Search and sharing description',4);
-  panel.append(el('h3','Labels and accessibility'));
-  for (const key in site.labels) {
-    const label = key.replace(/[A-Z]/g,c => ' '+c.toLowerCase());
-    field(site.labels,key,label[0].toUpperCase()+label.slice(1));
-  }
-}
 
 function row(...items) {
   const r = el('div','','row');
   r.append(...items);
   return r;
 }
-function list() {
-  panel.append(row(el('h2','Projects'),button('+ Add project',() => {
-    editing = {title:'',slug:'',summary:'',link:'',linkLabel:'',story:'',action:'',art:'',cover:'',alt:'',note:'',noteLabel:'',anchor:''};
-    site.projects.unshift(editing);
+function disclosure(title) {
+  const group = el('details');
+  group.append(el('summary',title));
+  panel.append(group);
+  return group;
+}
+function check(parent,title,checked,update) {
+  const label = el('label',title);
+  const input = el('input');
+  input.type = 'checkbox';
+  input.checked = checked;
+  input.onchange = () => {update(input.checked); changed();};
+  label.prepend(input);
+  parent.append(label);
+  return input;
+}
+// Drag the grip to reorder; the arrows stay for keyboards. Pointer events cover mouse and touch.
+function grip(row, items, i, render) {
+  const handle = el('span','⠿','grip');
+  handle.setAttribute('aria-hidden','true');
+  handle.title = 'Drag to reorder';
+  handle.onclick = e => e.preventDefault();
+  handle.onpointerdown = e => {
+    if (e.button) return;
+    e.preventDefault();
+    // The row follows the pointer and a line marks where it lands. The DOM stays put until
+    // release, so the pointer capture holds for mouse and touch alike.
+    const scroller = row.closest('.tools'), startY = e.clientY, startScroll = scroller.scrollTop;
+    const others = [...row.parentNode.children].filter(n=>n !== row && n.dataset.drag === row.dataset.drag);
+    let to = i;
+    const mark = () => others.forEach((n,k)=>{
+      n.classList.toggle('drop-before',to !== i && k === to);
+      n.classList.toggle('drop-after',to !== i && to === others.length && k === others.length-1);
+    });
+    handle.setPointerCapture(e.pointerId);
+    row.classList.add('dragging');
+    handle.onpointermove = ev => {
+      const box = scroller.getBoundingClientRect();
+      if (ev.clientY < box.top + 40) scroller.scrollBy(0,-12);
+      else if (ev.clientY > box.bottom - 40) scroller.scrollBy(0,12);
+      row.style.transform = 'translateY(' + (ev.clientY - startY + scroller.scrollTop - startScroll) + 'px)';
+      to = others.filter(n=>{const r = n.getBoundingClientRect(); return r.top + r.height/2 < ev.clientY;}).length;
+      mark();
+    };
+    handle.onpointerup = handle.onpointercancel = ev => {
+      handle.onpointermove = handle.onpointerup = handle.onpointercancel = null;
+      const target = ev.type === 'pointercancel' ? i : to;
+      row.classList.remove('dragging');
+      row.style.transform = '';
+      to = -1; mark();
+      if (target === i) return;
+      items.splice(target,0,items.splice(i,1)[0]);
+      changed();
+      render(target);
+    };
+  };
+  row.dataset.drag = row.dataset.drag || 'rows';
+  return handle;
+}
+function reorder(container, items, i, title, render) {
+  for (const direction of [-1,1]) {
+    const move = button(direction < 0 ? '↑' : '↓', () => {
+      const [item] = items.splice(i,1);
+      items.splice(i+direction,0,item);
+      changed(); render(i+direction);
+    });
+    move.setAttribute('aria-label','Move '+title+(direction < 0 ? ' up' : ' down'));
+    move.disabled = !items[i+direction];
+    container.append(move);
+  }
+}
+// Stable section IDs: the server names those in the saved page, then any {#id} typed since.
+function sections(item) {
+  const found = new Map(model.sections?.[item.slug] || []);
+  for (const m of (item.story || '').matchAll(/^(?:## )?\{#([\w-]+)\} *(.*)$/gm)) {
+    if (!found.has(m[1])) found.set(m[1],(m[2] || '#'+m[1]).replace(/[*`]/g,'').slice(0,64));
+  }
+  return [...found];
+}
+function sectionField(item,key,title,parent) {
+  const control = choose(item,key,title,[],parent);
+  function populate() {
+    control.replaceChildren(new Option('Top of story',''));
+    for (const [id,name] of sections(item)) control.add(new Option('§ '+name,id));
+    control.value = item[key] || '';
+    if (control.selectedIndex < 0) control.add(new Option('Missing · #'+item[key],item[key],true,true));
+  }
+  populate();
+  return populate;
+}
+function featureFields(p,parent) {
+  const intro = field(p,'featureIntro','Introduction while this leads',4,'Leave empty to use the default introduction.',parent);
+  intro.placeholder = site.intro;
+  field(p,'action','Button text',0,'Defaults to the project title.',parent).placeholder = p.title;
+  if (!p.direct) return sectionField(p,'featureAnchor','Button opens',parent);
+}
+const leadProject = () => site.projects.find(p=>p.slug && p.slug === site.featured && p.listed !== false);
+function leadPicker(parent) {
+  const wrap = el('label','Home leads with'), select = el('select');
+  select.name = 'lead';
+  select.add(new Option('Introduction only · button opens '+site.labels.workTitle,''));
+  for (const p of site.projects) {
+    if (p.listed === false || !p.slug) continue;
+    const group = el('optgroup');
+    group.label = p.title || p.slug;
+    group.append(new Option(p.title+(p.direct ? ' · repository link' : ' · top of story'),p.slug+'#'));
+    if (!p.direct) for (const [id,name] of sections(p)) group.append(new Option(p.title+' › '+name,p.slug+'#'+id));
+    select.append(group);
+  }
+  const lead = leadProject();
+  select.value = lead ? lead.slug+'#'+(lead.direct ? '' : lead.featureAnchor || '') : '';
+  if (select.selectedIndex < 0) select.add(new Option('Missing section · #'+lead.featureAnchor,lead.slug+'#'+lead.featureAnchor,true,true));
+  select.onchange = () => {
+    const [slug,id] = select.value.split('#');
+    const p = site.projects.find(p=>p.slug === slug);
+    site.featured = slug;
+    if (p && !p.direct) p.featureAnchor = id;
     changed(); draw();
-    $('[name=title]').focus();
-  },'solid')),el('p','Open a project to edit its page. The arrows set the order on Home and in Next project.'));
-  choose(site,'featured','Homepage button',[['','Selected work section'],...site.projects.map(p => [p.slug,p.title || 'Untitled project'])]);
-  function projectRow(p, i, hidden) {
-    const line = el('div','','line');
-    const name = el('span',p.title || 'Untitled project');
-    name.append(el('small', hidden ? 'Local draft' : p.slug && site.featured === p.slug ? 'Featured on Home' : '/'+p.slug+'.html'));
-    const pick = button('',() => {
-      editing = p;
-      if (!hidden && p.slug) showPage('/'+p.slug+'.html');
-      draw();
-    },'pick');
+    $('[name=lead]').focus();
+  };
+  wrap.append(select,el('small','Choose a project or a section of its story. The button opens exactly that place.'));
+  parent.append(wrap);
+  return lead;
+}
+const day = value => new Date(value+'T12:00:00Z');
+const dateText = value => day(value).toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric',timeZone:'UTC'});
+function latestEntry() {
+  const rows = [];
+  for (const p of site.projects)
+    if (p.listed !== false && p.change && p.updated) rows.push([p.updated,p.title,'update']);
+  for (const p of site.pages)
+    if (p.kind === 'post' && p.published) rows.push([p.updated || p.published,p.title,p.updated ? 'revised post' : 'post']);
+  return rows.sort((a,b)=>b[0].localeCompare(a[0]))[0];
+}
+function home() {
+  panel.append(el('h2','Home'),el('p','What a first-time visitor sees, and what a returning visitor notices.'));
+  const lead = leadPicker(panel);
+  if (lead) {
+    field(lead,'featureIntro','Introduction while '+lead.title+' leads',4,'Leave empty to use the default introduction.').placeholder = site.intro;
+    field(lead,'action','Button text',0,'Defaults to the project title.').placeholder = lead.title;
+  }
+  field(site,'intro','Default introduction',4,'Shown when nothing leads, or when the lead has no introduction of its own.');
+  panel.append(el('h3','Latest'));
+  const latest = latestEntry();
+  if (!latest) {
+    panel.append(el('p','Nothing dated yet, so Home shows no Latest line. A project update with a date or a published post adds one.'));
+  } else {
+    const until = new Date(day(latest[0]).getTime() + 90*864e5).toISOString().slice(0,10);
+    const live = new Date().toISOString().slice(0,10) <= until;
+    panel.append(el('p',(live ? 'Home shows ' : 'Hidden since '+dateText(until)+'. The newest entry was ') +
+      '“'+latest[1]+'” ('+latest[2]+', '+dateText(latest[0])+')'+(live ? ' until '+dateText(until)+'.' : '.')));
+  }
+  const count = site.projects.filter(p=>p.listed !== false).length;
+  panel.append(el('h3','Selected work'),
+    el('p',count+' of 6 projects appear on Home. Order and placement are in Projects.',count>6 ? 'danger' : ''),
+    button('Open Projects',()=>{section = 'Projects'; draw();}));
+}
+function profile() {
+  panel.append(el('h2','Profile'),el('p','Your name and contact details update across the site.'));
+  field(site,'name','Display name',0,'Parentheses pick up the accent color.');
+  field(site,'location','Location');
+  field(site,'timezone','Clock time zone',0,'Leave blank to hide the clock.');
+  panel.append(el('small','The introduction and the homepage lead are in Home.'));
+  panel.append(el('h3','About on Home'));
+  field(site,'about','Short bio',8,'Blank lines separate paragraphs. Add a longer story in Pages.');
+  photo(site,'portrait','portraitAlt','About portrait');
+  panel.append(el('h3','Contact'));
+  field(site,'contact','Invitation',3,'Optional. Leave it empty to show only your email and profiles.');
+  field(site,'email','Public UW email',0,'Only this address is approved for the portfolio.').readOnly = true;
+  panel.append(el('h3','Public profiles'),el('p','The first two public profiles appear beside your name on Home. All of them appear in Contact. Private and unfinished profiles stay on this computer.'));
+  const profiles = el('div'), missing = el('div','','row quick');
+  panel.append(profiles,missing);
+  function refresh(open) {
+    profiles.replaceChildren();
+    site.profiles.forEach((p,i) => {
+      const group = el('details');
+      const summary = el('summary');
+      const network = NETWORKS[p.icon] || NETWORKS.link;
+      group.dataset.drag = 'profiles';
+      const handle = grip(group,site.profiles,i,()=>refresh());
+      const title = () => {
+        const state = !p.url ? 'Not set up' : p.hidden ? 'Private' : 'Public';
+        summary.replaceChildren(handle,p.label || network.name,el('span',state,'state '+state.toLowerCase().replace(/ /g,'-')));
+      };
+      title();
+      group.append(summary);
+      group.open = i === open;
+      field(p,'label','Name shown',0,'',group).addEventListener('input',title);
+      const url = field(p,'url','Public HTTPS URL',0,'',group);
+      url.type = 'url';
+      url.placeholder = network.example;
+      const hint = el('small');
+      group.append(hint);
+      choose(p,'icon','Network',Object.entries(NETWORKS).map(([key,n])=>[key,n.name]),group)
+        .addEventListener('change',()=>{changed(); refresh(i);});
+      const show = check(group,'Show publicly',Boolean(p.url) && !p.hidden,v=>{p.hidden = !v; title();});
+      const validate = () => {
+        let host = '';
+        try { host = new URL(p.url).hostname.replace(/^www\./,''); } catch {}
+        hint.textContent = !p.url ? 'Paste the address of your public profile. Nothing is guessed.'
+          : !/^https:\/\//.test(p.url) || !host.includes('.') ? 'Use the full https:// address.'
+          : network.hosts.length && !network.hosts.includes(host) ? 'This is not a '+network.name+' address. Check it, or choose Link.' : '';
+        hint.className = hint.textContent && p.url ? 'danger' : '';
+        show.disabled = !p.url;
+        if (!p.url) {show.checked = false; p.hidden = true;}
+        title();
+      };
+      url.addEventListener('input',validate);
+      validate();
+      const moves = row();
+      reorder(moves,site.profiles,i,p.label || 'profile',refresh);
+      moves.append(button('Remove profile',()=>{
+        site.profiles.splice(i,1); changed(); refresh();
+      },'danger'));
+      group.append(moves);
+      profiles.append(group);
+    });
+    missing.replaceChildren(el('small','Add a profile'));
+    for (const [key,n] of Object.entries(NETWORKS)) {
+      if (key !== 'link' && site.profiles.some(p=>p.icon === key)) continue;
+      missing.append(button('+ '+n.name,()=>{
+        site.profiles.push({label:key === 'link' ? '' : n.name,url:'',icon:key,hidden:true});
+        changed(); refresh(site.profiles.length-1);
+      }));
+    }
+    if (open !== undefined) profiles.children[open]?.querySelector('[name=url]').focus();
+  }
+  refresh();
+}
+const NETWORKS = {
+  git:{name:'GitHub',hosts:['github.com'],example:'https://github.com/your-name'},
+  linked:{name:'LinkedIn',hosts:['linkedin.com'],example:'https://www.linkedin.com/in/your-name/'},
+  x:{name:'X',hosts:['x.com','twitter.com'],example:'https://x.com/your-handle'},
+  huggingface:{name:'Hugging Face',hosts:['huggingface.co'],example:'https://huggingface.co/your-name'},
+  scholar:{name:'Google Scholar',hosts:['scholar.google.com'],example:'https://scholar.google.com/citations?user=…'},
+  link:{name:'Other link',hosts:[],example:'https://example.org/'},
+};
+function settings() {
+  panel.append(el('h2','Site'),el('p','Choose a color pairing for day and night.'));
+  choose(site,'palette','Accent',[['iris','Iris · original'],['tide','Tide · deep teal'],['berry','Berry · rose']]);
+  field(site,'tagline','Browser title after your name');
+  field(site,'description','Search and sharing description',4);
+  const sources = disclosure('Evidence sources');
+  field(site,'github','GitHub account URL',0,'Used for pinned sources and All repositories. Profile links are separate.',sources);
+  for (const key in site.evidence) {
+    sources.append(el('h3','$'+key));
+    sourceFields(site.evidence,key,sources);
+  }
+  const labels = disclosure('Labels and accessibility');
+  for (const key in site.labels) {
+    const label = key.replace(/[A-Z]/g,c => ' '+c.toLowerCase());
+    field(site.labels,key,label[0].toUpperCase()+label.slice(1),0,'',labels);
+  }
+}
+function sourceFields(obj,key,parent) {
+  const [repository = '',commit = ''] = (obj[key] || '').split('/');
+  const pin = {repository,commit};
+  const update = () => {
+    if (pin.repository || pin.commit) obj[key] = pin.repository + '/' + pin.commit;
+    else delete obj[key];
+  };
+  field(pin,'repository','Repository name',0,'',parent).addEventListener('input',update);
+  field(pin,'commit','Evidence commit',0,'Use the full 40-character revision that produced the results.',parent).addEventListener('input',update);
+}
+function evidence(p) {
+  const source = disclosure('Repository and evidence');
+  const repo = p.direct ? null : field(p,'repo','Current repository URL',0,'Use the full HTTPS address.',source);
+  const readme = field(p,'readme','README revision reviewed',0,'Record the full commit when you review your summary.',source);
+  const status = el('small');
+  const link = el('a','Review README ↗');
+  link.target = '_blank';
+  link.rel = 'noopener noreferrer';
+  function refresh() {
+    status.textContent = p.readme ? '' : 'No reviewed revision recorded. Check the description against the README.';
+    const url = ((p.direct ? p.link : p.repo) || '').replace(/\/$/,'');
+    link.hidden = !/^https:\/\/github\.com\/[\w.-]+\/[\w.-]+$/i.test(url);
+    link.href = link.hidden ? '#' : url + (/^[0-9a-f]{40}$/.test(p.readme) ? '/blob/'+p.readme+'/README.md' : '#readme');
+  }
+  source.append(link,status);
+  for (const input of [repo,readme,$('[name=link]')]) input?.addEventListener('input',refresh);
+  refresh();
+  source.append(el('h3','Pinned source'),el('small','Optional shortcut for story links such as [Test]($'+(p.slug || 'slug')+'/tests.py). Keep the revision fixed unless the underlying evidence changes.'));
+  if (privateItem(p) && site.evidence[p.slug]) {
+    source.append(el('p','This shared source is used by a published story. Edit it in Site.'));
+  } else if (privateItem(p)) {
+    sourceFields(p,'draftPin',source);
+  } else {
+    sourceFields(site.evidence,p.slug,source);
+  }
+}
+
+
+// Only explicit inclusion moves a draft into the public model. Previews use
+// exactly this transition on a copy, never touching the real draft.
+function include(data,item) {
+  const {site,hidden} = data;
+  const target = isPage(item) ? site.pages : site.projects;
+  hidden.splice(hidden.indexOf(item),1);
+  target.splice(item.position ?? 0,0,item);
+  if (item.wasFeatured && !site.featured && item.listed !== false) site.featured = item.slug;
+  if (item.draftPin) site.evidence[item.slug] = item.draftPin;
+  for (const slug of item.references || []) {
+    const page = site.pages.find(p=>p.slug===slug);
+    if (page && !page.related.includes(item.slug)) page.related.push(item.slug);
+  }
+  for (const key of ['position','wasFeatured','locked','draftPin','references']) delete item[key];
+}
+
+function remove(item,hide) {
+  if (privateItem(item)) {
+    model.hidden.splice(model.hidden.indexOf(item),1);
+    return;
+  }
+  const from = isPage(item) ? site.pages : site.projects;
+  item.position = from.indexOf(item);
+  from.splice(item.position,1);
+  item.locked = savedSlugs.includes(item.slug);
+  if (site.featured === item.slug) {
+    item.wasFeatured = true;
+    site.featured = '';
+  }
+  if (!isPage(item)) {
+    item.references = [];
+    for (const page of site.pages) {
+      if (page.related?.includes(item.slug)) {
+        item.references.push(page.slug);
+        page.related = page.related.filter(slug=>slug!==item.slug);
+      }
+    }
+    const key = item.slug;
+    const inUse = entries().some(p=>p.story.includes('$'+key+'/') || p.note?.includes('$'+key+'/')) ||
+      site.about.includes('$'+key+'/');
+    if (site.evidence[key] && !inUse) {
+      item.draftPin = site.evidence[key];
+      delete site.evidence[key];
+    }
+  }
+  if (hide) model.hidden.push(item);
+}
+
+function edit(item) {
+  editing = item;
+  seen = {path:'', y:0};
+  if (privateItem(item) || dirty) {
+    previewPath = item.slug ? pagePath(item) : item.kind === 'post' ? '/' : isPage(item) ? '/#about' : '/#work';
+    $('#page').value = previewPath;
+    schedulePreview(0);
+  } else showPage(item.slug ? pagePath(item) : '/');
+  draw();
+}
+function add(kind) {
+  const p = {title:'',slug:'',summary:'',story:'',cover:'',alt:'',published:'',updated:''};
+  if (kind) {
+    p.kind = kind;
+    p.related = [];
+    if (kind !== 'post') {
+      p.slug = kind;
+      p.title = kind === 'about' ? site.labels.aboutTitle : 'Philosophy';
+    }
+    // Start About from the verified short bio. Everything else starts empty.
+    if (kind === 'about') p.story = site.about;
+  } else {
+    Object.assign(p,{link:'',linkLabel:'',action:'',art:'',note:'',noteLabel:'',anchor:'',listed:true,direct:true});
+  }
+  model.hidden.unshift(p);
+  changed(); edit(p);
+  $('[name=title]').focus();
+}
+function itemRow(p,i) {
+  const line = el('div','','line');
+  const name = el('span',p.title || 'Untitled');
+  let status = p.direct ? 'Direct link' : pagePath(p);
+  if (privateItem(p)) status = 'Private draft';
+  else if (p.listed === false) status = 'Off Home · '+status;
+  else if (p.slug && site.featured === p.slug) status = 'Leads Home · '+status;
+  else if (p.kind === 'post' && p.published) status = p.published;
+  name.append(el('small',status));
+  const pick = button('',()=>edit(p),'pick');
+  if (!isPage(p) || p.cover) {
     const thumb = el('span','','thumb '+(p.cover ? '' : p.art || 'blank'));
     thumb.style.setProperty('--art','url("'+(p.cover || origin + '/assets/work.webp')+'")');
-    pick.append(thumb,name);
-    line.append(pick);
-    if (!hidden) for (const direction of [-1,1]) {
-      const move = button(direction < 0 ? '↑' : '↓',() => {
-        site.projects.splice(i,1);
-        site.projects.splice(i+direction,0,p);
-        changed(); draw();
-      });
-      move.setAttribute('aria-label','Move '+p.title+(direction < 0 ? ' up' : ' down'));
-      move.disabled = !site.projects[i+direction];
-      line.append(move);
-    }
-    panel.append(line);
+    pick.append(thumb);
   }
-  site.projects.forEach((p,i) => projectRow(p,i,false));
-  panel.append(el('h3','Hidden on this computer'),el('p','Hidden projects stay out of Git and the site after saving. Previously published versions remain in Git history.'));
-  model.hidden.forEach((p,i) => projectRow(p,i,true));
+  pick.append(name);
+  line.append(pick);
+  if (!isPage(p) && !privateItem(p)) {
+    const moved = index=>{
+      draw();
+      panel.querySelectorAll('.pick')[index].focus();
+    };
+    line.dataset.drag = 'projects';
+    line.prepend(grip(line,site.projects,i,moved));
+    reorder(line,site.projects,i,p.title,moved);
+  }
+  panel.append(line);
 }
-function project() {
+function list() {
+  const count = site.projects.filter(p=>p.listed!==false).length;
+  panel.append(row(el('h2','Projects'),button('+ Add project',()=>add(),'solid')),
+    el('p',count > 6 ? count+' projects are on Home, which fits six. Open one and choose Placement · off Home before saving.'
+      : count+' of 6 on Home. The arrows set the order on Home and of Next project links between stories.',count>6?'danger':''));
+  const lead = leadProject();
+  panel.append(el('small','Home leads with '+(lead ? lead.title : 'your introduction')+'. Change it in Home.'));
+  site.projects.forEach(itemRow);
+  panel.append(el('h3','Private drafts'),el('p','Drafts stay on this computer. Hiding a published story removes its URL. Git history still contains earlier versions.'));
+  model.hidden.filter(p=>!isPage(p)).forEach(itemRow);
+}
+function pageList() {
+  panel.append(el('h2','About and Philosophy'),el('p','The short bio on Home stays in Profile. A new About page starts from that bio. Include it once it tells more than Home does.'));
+  for (const kind of ['about','philosophy']) {
+    const item = allItems().find(p=>p.kind===kind);
+    const name = kind === 'about' ? 'About' : 'Philosophy';
+    panel.append(el('h3',name));
+    if (kind === 'philosophy') panel.append(el('p','Start with a belief and a decision it changed. Add this to About, or give it a page when there are several examples.'));
+    if (item) itemRow(item);
+    else panel.append(button('+ Draft '+name,()=>add(kind)));
+  }
+  const names = [site.labels.work];
+  if (site.pages.some(p=>p.kind==='post')) names.push(site.labels.writingNav);
+  names.push(site.labels.aboutNav,site.labels.contactNav);
+  panel.append(el('h3','Navigation on next save'),el('p',names.join(' · ')),
+    el('p','About points to '+(site.pages.some(p=>p.kind==='about') ? '/about.html' : '/#about')+'. A first public post adds Writing.'));
+}
+function writing() {
+  panel.append(row(el('h2','Writing'),button('+ New post',()=>add('post'),'solid')),
+    el('p','New posts start as private drafts. Include a finished post with a publication date to show Writing in navigation.'));
+  panel.append(el('h3','Private drafts'));
+  const drafts = model.hidden.filter(p=>p.kind==='post');
+  if (!drafts.length) panel.append(el('p','No draft posts.'));
+  drafts.forEach(itemRow);
+  const posts = site.pages.filter(p=>p.kind==='post').sort((a,b)=>(b.published||'').localeCompare(a.published || ''));
+  panel.append(el('h3','Published · /writing.html'));
+  if (!posts.length) panel.append(el('p','Nothing yet. Writing stays out of navigation until a post is included.'));
+  posts.forEach(itemRow);
+}
+const itemNoun = p => !isPage(p) ? 'project' : p.kind === 'post' ? 'post' : 'page';
+
+function itemForm() {
   const p = editing;
-  const hidden = model.hidden.includes(p);
-  let feature;
-  function back() {editing = null;showPage('/#work');draw();}
-  panel.append(row(button('← Projects',back),el('small',hidden ? 'Hidden · local only' : 'Included in next build')));
-  panel.append(el('h2',p.slug && savedSlugs.includes(p.slug) ? 'Edit project' : 'New project'));
+  const hidden = privateItem(p);
+  const noun = itemNoun(p);
+  const locked = savedSlugs.includes(p.slug) || p.locked || !hidden;
+  const back = () => {editing = null; showPage(section==='Projects' ? '/#work' : '/'); draw();};
+  panel.append(row(button('← '+section,back),el('small',hidden ? 'Private draft' : 'Included on next save')));
+  panel.append(row(el('h2','Edit '+noun),button('Preview edits',()=>previewEdit(p))));
   const title = field(p,'title','Title');
-  const slug = field(p,'slug','Page URL',0,'Lowercase words with hyphens. Keep this stable for shared links.');
-  slug.readOnly = Boolean(p.slug && savedSlugs.includes(p.slug));
-  if (slug.readOnly) slug.nextElementSibling.textContent = 'Saved link · /' + p.slug + '.html';
-  let auto = !p.slug;
-  slug.addEventListener('input',() => { auto = false; });
+  const slug = field(p,'slug',p.kind==='post' ? 'URL name including writing-' : 'URL name',0,
+    locked ? 'Saved URLs are fixed to protect shared links.' : 'Lowercase words and hyphens. The URL locks on first inclusion.');
+  slug.readOnly = Boolean(locked || (p.kind && p.kind !== 'post'));
+  const url = el('small','','url');
+  const refreshURL = () => {url.textContent = p.direct ? urlLabel(p) : new URL(pagePath(p),model.origin).href;};
+  refreshURL();
+  panel.append(url);
+  let auto = !p.slug && !slug.readOnly;
+  slug.addEventListener('input',() => {auto = false;refreshURL();});
   title.addEventListener('input',() => {
     if (!auto) return;
-    slug.value = p.slug = title.value.normalize('NFKD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,'-').slice(0,64).replace(/^-|-$/g,'');
-    if (feature?.checked) site.featured = p.slug;
+    const value = title.value.normalize('NFKD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'');
+    slug.value = p.slug = ((p.kind === 'post' && value ? 'writing-' : '')+value).slice(0,64).replace(/-$/,'');
+    refreshURL();
   });
-  slug.addEventListener('input',() => { if (feature?.checked) site.featured = p.slug; });
-  field(p,'summary','Short description',3);
-  field(p,'link','Project link',0,'Use https://. Optional when you have a story.');
-  field(p,'linkLabel','Link label',0,'Defaults to “'+site.labels.open+'”.');
-  if (!hidden) {
-    feature = el('input');
-    feature.type = 'checkbox';
-    feature.checked = Boolean(p.slug && site.featured === p.slug);
-    feature.onchange = () => {
-      site.featured = feature.checked ? p.slug : '';
-      changed();
-    };
-    const label = el('label','Feature on Home');
-    label.prepend(feature);
-    panel.append(label);
-    field(p,'action','Homepage button text',0,'Defaults to the project title.');
+  field(p,'summary',p.kind==='post'?'Why read this post?':'Short description',3);
+  if (p.kind === 'philosophy') {
+    check(panel,'Give Philosophy a separate page',p.standalone,v=>{p.standalone = v; refreshURL();});
+    panel.append(el('small','Include About first. Philosophy starts as a section of that page.'));
   }
-  photo(p,'cover','alt','Project cover');
-  field(p,'story','Story',12,'Separate paragraphs with blank lines. Start a heading with ## and a space. Use [label](https://…) for links. Keep {{blocks}} on their own between blank lines.');
-  for (const [group,title] of [[p.details,'Report and interaction text'],[p.verdicts,'Replay feedback']]) {
-    if (!group) continue;
-    const copy = el('details');
-    copy.append(el('summary',title),el('small','Keep the recorded results accurate. Preserve tokens in braces.'));
-    for (const [id,value] of Object.entries(group)) {
-      const label = id[0].toUpperCase()+id.slice(1).replace(/[A-Z]/g,c=>' '+c.toLowerCase());
-      field(group,id,label,value.length>60 || value.includes('\n') ? 4 : 0,'',copy);
+  if (!isPage(p)) {
+    // A saved story keeps its URL: it can leave Home but never become a bare link.
+    const fixed = publishedStories.includes(p.slug) || (p.locked && !p.direct);
+    const placement = {target:p.direct ? 'direct' : p.listed === false ? 'off' : 'home'};
+    const options = [['home','Story page · listed on Home'],['off','Story page · published, kept off Home']];
+    if (!fixed) options.push(['direct','Repository link on Home · no page here']);
+    const type = choose(placement,'target','Placement',options);
+    panel.append(el('small',fixed ? 'This story’s URL is published, so it stays a page. Keep it off Home to retire it quietly.'
+      : 'A repository link opens GitHub (or your link) straight from Home, without a page or a Next link.'));
+    type.addEventListener('change',()=> {
+      if (placement.target === 'direct' && p.story?.trim()) {
+        placement.target = type.value = p.listed === false ? 'off' : 'home';
+        return message('Clear the story text first, or keep it as a page.');
+      }
+      p.direct = placement.target === 'direct';
+      p.listed = placement.target !== 'off';
+      if (!p.listed && site.featured === p.slug) site.featured = '';
+      if (p.direct) {
+        p.changeAnchor = ''; p.featureAnchor = ''; p.anchor = '';
+        p.link = p.link || p.repo || '';
+        p.repo = p.link;
+      }
+      draw();
+    });
+    const link = field(p,'link',p.direct ? 'Repository link' : 'Additional project link',0,
+      p.direct?'Required HTTPS URL. No local page is generated.':'Optional HTTPS link after the story.');
+    link.addEventListener('input',() => {if (p.direct) p.repo = p.link; refreshURL();});
+    if (!p.direct) field(p,'linkLabel','Link label',0,'Defaults to “'+site.labels.open+'”.');
+    field(p,'role','Role and scope',2,'Describe your own part and credit collaborators.');
+    if (!hidden && p.listed !== false) {
+      check(panel,'Lead Home with this project',Boolean(p.slug && site.featured === p.slug),on=>{
+        site.featured = on ? p.slug : ''; draw();
+      });
     }
-    panel.append(copy);
   }
-  const details = el('details');
-  details.append(el('summary','Mention in About'));
-  field(p,'note','Closing paragraph',4,'Use {title} for the project name. Hides with this project.',details);
-  field(p,'noteLabel','Link from About',0,'Leave blank to skip the link.',details);
-  field(p,'anchor','Optional section ID',0,'For example, budget links to {#budget} in the story.',details);
-  panel.append(details);
-  function remove() {
-    const from = hidden ? model.hidden : site.projects;
-    from.splice(from.indexOf(p),1);
-    if (site.featured === p.slug) site.featured = '';
-    changed();
+  const populate = [];
+  if (!p.direct) {
+    const story = field(p,'story',p.kind==='post'?'Post body':'Story',12,
+      'Blank lines separate paragraphs. Use ## Heading, *emphasis* or [label](https://…). Preserve {{blocks}} and {#section} links.');
+    story.addEventListener('input',()=>populate.forEach(fn=>fn()));
   }
-  panel.append(row(button(hidden ? 'Restore project' : 'Hide as draft',() => {
-    const index = site.projects.indexOf(p);
-    const featured = Boolean(p.slug && site.featured === p.slug);
-    remove();
-    if (hidden) {
-      site.projects.splice(p.position || 0,0,p);
-      if (!site.featured && p.wasFeatured) site.featured = p.slug;
-      delete p.position;
-      delete p.wasFeatured;
-    } else {
-      model.hidden.push({...p,position:index,wasFeatured:featured});
+  const dates = isPage(p) ? panel : disclosure('Publication and updates');
+  field(p,'published',p.kind==='post' ? 'Publication date · required' : 'Publication date',0,'Use an actual publication date.',dates).type = 'date';
+  field(p,'updated','Substantial revision',0,'Leave blank for small edits. A date never makes content private.',dates).type = 'date';
+  if (!isPage(p)) {
+    field(p,'change','What changed?',3,'A dated update can appear on Home.',dates);
+    if (!p.direct) populate.push(sectionField(p,'changeAnchor','Updated section',dates));
+    if (p.listed !== false) {
+      const hero = disclosure('When this project leads Home');
+      if (site.featured === p.slug && !hidden) hero.open = true;
+      const refresh = featureFields(p,hero);
+      if (refresh) populate.push(refresh);
     }
-    back();
-  }),button('Remove project',() => {
-    if (confirm('Remove this project and its story on the next save?')) {remove();back();}
-  },'danger')));
+    evidence(p);
+    for (const [group,label] of [[p.details,'Report and interaction text'],[p.verdicts,'Replay feedback']]) {
+      if (!group) continue;
+      const copy = disclosure(label);
+      copy.append(el('small','Keep recorded results accurate. Preserve tokens in braces.'));
+      for (const [id,value] of Object.entries(group)) {
+        const caption = id[0].toUpperCase()+id.slice(1).replace(/[A-Z]/g,c=>' '+c.toLowerCase());
+        field(group,id,caption,value.length>60 || value.includes('\n') ? 4 : 0,'',copy);
+      }
+    }
+    const details = disclosure('Mention in About');
+    field(p,'note','Closing paragraph',4,'Use {title} for the project name. Hides with this project.',details);
+    field(p,'noteLabel','Link from About',0,'Leave blank to skip the link.',details);
+    if (!p.direct) populate.push(sectionField(p,'anchor','Linked section',details));
+  } else {
+    const related = disclosure('Related projects');
+    for (const project of site.projects) {
+      check(related,project.title,p.related?.includes(project.slug),on=>{
+        p.related = (p.related || []).filter(slug=>slug!==project.slug);
+        if (on) p.related.push(project.slug);
+      });
+    }
+  }
+  photo(p,'cover','alt','Cover artwork');
+  panel.append(el('h3','Visibility'));
+  panel.append(el('p',hidden ? 'Save to keep this draft on this computer. Include it only when the text and images can be public.' :
+    'A saved public item enters the repository. Hiding it later cannot erase Git history.'));
+  panel.append(row(button('Check preview',()=>previewEdit(p)),
+    button(hidden ? (p.locked ? 'Restore '+noun : 'Include '+noun) : 'Hide as draft',() => {
+      if (hidden) {
+        if (!p.slug || allItems().some(item=>item!==p && item.slug===p.slug)) return message('Choose a unique URL name.');
+        include(model,p);
+      } else remove(p,true);
+      changed(); back();
+    },hidden?'solid':'')));
+  panel.append(button('Remove '+noun,() => {
+    if (confirm('Remove this '+noun+' and its content on the next save?')) {remove(p,false);changed();back();}
+  },'danger remove'));
 }
 function draw() {
+  const tabs = {Home:home,Projects:list,Writing:writing,Pages:pageList,Profile:profile,Site:settings};
   $('#tabs').replaceChildren();
-  for (const name of ['Projects','Profile','Site']) {
+  for (const name of Object.keys(tabs)) {
     const tab = button(name,() => {
       editing = null;
       section = name;
       showPage('/');
       draw();
     });
-    tab.setAttribute('aria-pressed',name === section);
+    tab.setAttribute('aria-pressed',name===section);
     $('#tabs').append(tab);
   }
   panel.replaceChildren();
-  if (editing) project();
-  else ({Projects:list,Profile:profile,Site:settings})[section]();
+  if (editing) itemForm();
+  else tabs[section]();
   $('.tools').scrollTop = 0;
 }
-let savedSlugs;
+let savedSlugs = [], publishedStories = [];
 request('load');

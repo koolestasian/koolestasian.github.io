@@ -40,11 +40,15 @@ if (navigator.clipboard) {
   };
 }
 
+// Show the dated Latest entry only while it is recent. The build stays the same every day.
+const latest = document.querySelector('.latest[data-until]');
+if (latest) latest.hidden = Date.now() / 864e5 + 719163 > +latest.dataset.until;
+
 // Keep navigation within reach without moving the underlying page.
 let docked;
 function dock() {
   // On phones the clock and the story's return link start just below the nav.
-  const next = scrollY > 16;
+  const next = scrollY > 8;
   if (docked === next) return;
   docked = next;
   document.body.classList.toggle('docked', docked);
@@ -147,7 +151,7 @@ if (head) {
   const guide = document.createElement('nav');
   guide.className = 'guide';
   guide.setAttribute('aria-label', head.querySelector('h1').textContent);
-  const sections = document.querySelectorAll('.reading h2:not(.headline), .reading .lab:not(.experiment), .reading details');
+  const sections = document.querySelectorAll('.reading h2:not(.headline), .reading #exchange, .reading details');
   const report = document.querySelector('.reading .report');
   const stops = [];
   function linkTo(section, title, jump) {
@@ -166,7 +170,7 @@ if (head) {
   }
   sections.forEach(section => {
     const label = section.querySelector('.lab-title strong, summary') || section;
-    linkTo(section, label, section.matches('.lab'));
+    linkTo(section, label, section.matches('#exchange'));
   });
   if (report) {
     const heading = report.previousElementSibling;
@@ -186,22 +190,47 @@ if (head) {
       current?.[1].setAttribute('aria-current', 'location');
       active = current;
     }
+    function visitFragment() {
+      const node = byId(location.hash.slice(1));
+      if (!node) return;
+      const target = node.dataset.alias ? byId(node.dataset.alias) : node;
+      if (target.matches('details')) target.open = true;
+      if (node.dataset.alias || target.matches('details')) {
+        const focus = target.querySelector('summary') || target;
+        if (focus === target) focus.tabIndex = -1;
+        focus.focus({preventScroll:true});
+        target.scrollIntoView({behavior:'instant'});
+      }
+      updateGuide();
+    }
+    addEventListener('hashchange', visitFragment);
+    // Wait until the replay has replaced its static comparison.
+    if (performance.getEntriesByType('navigation')[0]?.type !== 'back_forward') {
+      addEventListener('load', () => requestAnimationFrame(visitFragment), {once:true});
+    } else {
+      const target = byId(location.hash.slice(1));
+      const disclosure = target?.closest('details');
+      if (disclosure) disclosure.open = true;
+    }
     updateGuide();
     addEventListener('scroll', updateGuide, {passive:true});
     addEventListener('resize', updateGuide);
   }
 }
 
-// Compare durations only within the same operation and unit. Edited text
-// without an explicit duration still works as a plain table.
-for (const row of document.querySelectorAll('.report tbody tr')) {
-  const cells = Array.from(row.querySelectorAll('td')).slice(0, 2);
-  const times = cells.map(cell => {
-    const m = cell.textContent.match(/^([\d,]+(?:\.\d+)?) ms$/);
-    return m ? Number(m[1].replaceAll(',', '')) : NaN;
+
+const menu = document.querySelector('details.menu');
+if (menu) {
+  document.addEventListener('keydown', event => {
+    if (event.key === 'Escape' && menu.open) {
+      menu.open = false;
+      menu.querySelector('summary').focus();
+    }
   });
-  const max = Math.max(...times);
-  if (times.length === 2 && max > 0) {
-    cells.forEach((cell,i) => cell.style.setProperty('--ratio', times[i] / max));
-  }
+  document.addEventListener('click', event => {
+    if (!menu.contains(event.target) || event.target.closest('a')) menu.open = false;
+  });
+  menu.addEventListener('focusout', event => {
+    if (!menu.contains(event.relatedTarget)) menu.open = false;
+  });
 }
