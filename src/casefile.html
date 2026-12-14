@@ -1,0 +1,22 @@
+<h2 class="headline">Which comparisons can I skip?</h2>
+<p class="lede">On 2,000 synthetic cases, Casefile’s property matcher went from 5.17 seconds to 95 milliseconds. I kept the slow version around to check the fast one.</p>
+<p>I led architecture, optimization and evaluation for our case competition team. We built Casefile to connect related burglary reports and suggest leads for a human reviewer. One part of that job is matching stolen items to pawn records.</p>
+<p>A tempting shortcut is to search just the records in the same category. But imagine a stolen laptop listed as a tablet. The serial number could still be an exact match.</p>
+<p class="sources"><a href="$casefile/README.md">My role and the brief</a> <a href="$casefile/README.md?plain=1#L199-L202">Team project</a></p>
+<h2>Keep the rules in one place</h2>
+<p>The Rust matcher can only return a result if the two records share a category, a normalized serial number, or a distinctive marking. So I can look up all three, combine the lists, and skip everything outside that set.</p>
+<p>Both paths then call the same comparison function. That made the optimization easier to test. If they disagree, I’d look at which records were considered and how they were ordered before touching the matching rules.</p>
+<p class="sources"><a href="$casefile/crates/core/src/property.rs#L94-L149">Shared comparison</a> <a href="$casefile/crates/core/src/property.rs#L176-L222">Index lookup</a> <a href="$casefile/crates/core/src/property.rs#L334-L350">Equality test</a></p>
+<h2>What got faster</h2>
+<div class="report">
+  <strong>Published synthetic benchmark</strong>
+  <p>2,000 cases · 1,510 pawn records · median of three release runs</p>
+  <table>
+    <thead><tr><th>Operation</th><th>Reference</th><th>Optimized</th><th>Speedup</th></tr></thead>
+    <tbody><tr><th>Property matching</th><td>5,173.2 ms</td><td>95.0 ms</td><td>54.4×</td></tr>
+    <tr><th>Top 5 similar cases¹</th><td>21.8 ms</td><td>11.7 ms</td><td>1.9×</td></tr></tbody>
+  </table>
+  <small>¹ 50 queries using a separate heap-based optimization. Both operations matched their brute-force outputs exactly.</small>
+</div>
+<p>Exact agreement tells me the faster code kept the reference behavior on this dataset. Both versions could still rank the wrong lead first. To test that, I’d need independently labeled matches. Neither timing tells me how much work a reviewer would save.</p>
+<p class="sources"><a href="$casefile/evals/bench.md">Benchmark table</a> <a href="$casefile/README.md?plain=1#L120-L133">Both algorithms</a></p>

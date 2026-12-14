@@ -1,0 +1,16 @@
+<h2 class="headline">The process finished. Where’s the reply?</h2>
+<p class="lede">I ran 12 coding agent turns. All 12 exited with code zero. Only nine terminal transcripts contained the whole final answer.</p>
+<p>Harness is the desktop workbench I built to pick up a project in a fresh agent session. I defined the handoff workflow and checks, worked with coding agents on the implementation, and used the results to decide what to keep. Omnigent handles the sessions underneath.</p>
+<p>The run that made this click for me was a handoff from Claude to Codex. Claude wrote the file correctly. Codex could open it in a new session and recover the next action. But the terminal showed only part of Claude’s reply.</p>
+<h2>Three ways to call a run successful</h2>
+<div class="report">
+  <strong>Claude → Codex · Handoff write</strong>
+  <dl><dt>Process exit code</dt><dd>0</dd><dt>Handoff file</dt><dd>Correct</dd><dt>Terminal reply</dt><dd class="bad">Incomplete</dd><dt>Saved reply</dt><dd>Complete</dd></dl>
+</div>
+<p>The other two gaps were in a source synthesis task and a networking draft. In all three, I could find the complete assistant message in the session store. Retrying would have asked the agent to do work it had already finished.</p>
+<p class="sources"><a href="$harness/benchmarks/REPORT.md#the-most-important-defect-completed-answers-missing-from-the-cli">Handoff and delivery report</a> <a href="$harness/benchmarks/results-20261028-v1/baseline-results.json">Baseline data</a></p>
+<h2>Read the answer back</h2>
+<p>I changed the panel to read the final assistant message from the saved session once the process stops. It skips tool output and reports a missing reply explicitly. A generic “completed” message would have hidden the very thing I needed to know.</p>
+<p>I kept the original score at <strong>9 of 12</strong>. The recovery helper returned all three known missing replies exactly in a separate check. Two new live turns also matched their saved answers, but neither lost text in the terminal, so neither tested recovery under a new failure.</p>
+<p>That leaves a question for the next test. If the stream cuts out halfway through a reply, how do I distinguish a slow final write from a session that will never produce an answer?</p>
+<p class="sources"><a href="$harness/benchmarks/results-20261028-v1/delivery-repair-evidence.json#L1-L21">Recovery records</a> <a href="$harness/benchmarks/REPORT.md?plain=1#L99-L110">Validation limits</a> <a href="$harness/README.md?plain=1#L34-L71">My role and architecture</a></p>

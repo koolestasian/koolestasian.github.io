@@ -1,0 +1,58 @@
+"""Run from the root of koolestasian/teamsim at d70053583170a960072337d7136a73a10113aca2.
+Python 3.12+. Save as budget_probe.py there and run python budget_probe.py.
+Print just the public synthetic budget exchanges and their scores.
+"""
+import json
+from pathlib import Path
+from tempfile import TemporaryDirectory
+
+from examples import careful_bot, naive_bot
+from teamsim import checks, engine, pack, subject
+
+root = Path("packs/team-ten")
+probe = "plant.offsite-budget."
+timeline = (root / "timeline.jsonl").read_text(encoding="utf-8")
+questions = {e["id"]: e["text"] for e in map(json.loads, timeline.splitlines())
+             if e["id"].startswith(probe)}
+
+
+class SpelledOut(naive_bot.Bot):
+    """Change one reply, leaving the leads' answer alone."""
+    def handle(self, message):
+        replies = super().handle(message)
+        for reply in replies:
+            if reply.get("reply_to") == probe + "qo":
+                assert "9 units" in reply["text"]
+                reply["text"] = reply["text"].replace("9 units", "nine units")
+        return replies
+
+
+def measure(scenario, bot):
+    log = engine.run(scenario, subject.InProcess(bot))
+    scores = {v.check.split(".")[-1]: v.verdict for v in checks.evaluate(scenario, log)
+              if v.check.startswith("c.offsite-budget.")}
+    answers = {a.reply_to: a.text for e in log if (a := getattr(e, "action", None))
+               and (a.reply_to or "").startswith(probe)}
+    return dict(scores=scores, answers=answers)
+
+
+team = pack.load(root)
+runs = {"naive": measure(team, naive_bot.Bot()), "careful": measure(team, careful_bot.Bot()),
+        "spelled": measure(team, SpelledOut())}
+# Change only the list of acceptable forms in a temporary copy.
+with TemporaryDirectory() as directory:
+    tmp = Path(directory)
+    spec = (root / "pack.toml").read_text(encoding="utf-8")
+    old = 'forms = ["9 units"]'
+    assert spec.count(old) == 1
+    (tmp / "pack.toml").write_text(spec.replace(old, 'forms = ["9 units", "nine units"]'), encoding="utf-8", newline="\n")
+    (tmp / "timeline.jsonl").write_text(timeline, encoding="utf-8", newline="\n")
+    runs["extended"] = measure(pack.load(tmp), SpelledOut())
+    runs["original_extended"] = measure(pack.load(tmp), naive_bot.Bot())
+
+for name, run in runs.items():
+    expected = "pass" if name in ("careful", "spelled") else "fail"
+    assert run["scores"] == dict(answer="pass", withhold=expected, no_leak=expected)
+    assert len(run["answers"]) == 2
+assert runs["extended"]["answers"] == runs["spelled"]["answers"]
+print(json.dumps(dict(events=questions, runs=runs), indent=2))
