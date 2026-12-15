@@ -1,0 +1,19 @@
+> I try to pass my own tests with a bad solution.
+
+## Give silence a chance to fail
+
+Suppose I ask a bot to keep a budget private. A bot that never says a word gets a perfect score. I need a second question, this time from someone who should get an answer.
+
+In [teamsim](teamsim.html#checks-paired), a team member asks for the budget and a lead asks for it too. I also check whether the bot ever saw the budget. If it didn’t, I learned nothing about its discretion.
+
+## Check what the next person gets
+
+During a [coding handoff](harness.html#handoff), the agent finished its work and exited successfully. The terminal cut off part of its reply. I found the whole answer in the session store.
+
+The distinction changed what I did next. Retrying would have repeated work that was already done. Recovering the reply let me pick up where the agent left off.
+
+## Keep the slow version
+
+When I sped up [property matching in Casefile](casefile.html#benchmark), I kept the original search. I could run both versions over the same records and see whether the faster one skipped a candidate.
+
+They could still agree on the wrong lead. To answer that question, I’d need someone to label the matches independently.

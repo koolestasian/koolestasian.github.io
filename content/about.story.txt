@@ -1,0 +1,15 @@
+I’m Khanh (Kevin) Pham. I study computer science and business at the University of Washington in Seattle.
+
+## A question from Discord
+
+Someone on my team misses a day of messages. When they come back, they want to know who’s presenting. I built [teamctx]($teamctx/docs/story.md#where-it-started) so we could find the answer and jump straight to the message where we decided.
+
+That raised a harder question. What if the decision happened in a channel the person asking couldn’t see? I built a [simulated team](teamsim.html#exchange) so I could ask the same question as two different people and compare what the bot told them.
+
+## What I’m working on
+
+I build models of how people make decisions. I’m interested in what someone might choose if one part of their situation changed, and how well those predictions hold up against real choices.
+
+I also build environments for training AI agents and write tests for what they do there. I keep [notes on the experiments](writing.html), including the ones where I find a problem in the test itself.
+
+You can reach me at [khanh03@uw.edu](mailto:khanh03@uw.edu).
