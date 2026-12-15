@@ -225,21 +225,24 @@
     "published": "Published",
     "updated": "Updated",
     "readAbout": "More about me",
-    "readPage": "Read my philosophy"
+    "readPage": "Read my philosophy",
+    "allPosts": "All",
+    "categories": "Categories"
   },
   "pages": [
     {
       "title": "Who owns the scoreboard?",
       "slug": "writing-who-owns-the-scoreboard",
-      "summary": "A brutal Monday of rejections is a reminder that and reality is the only judge worth building for.",
+      "summary": "And for all its harshness, reality is the fairest judge you will ever meet",
       "cover": "",
       "alt": "",
       "published": "2026-12-14",
       "updated": "",
       "kind": "post",
       "related": [],
-      "cardKey": "13651c0db6fd8d37",
-      "card": "4ce3bfc71ad6e761c58c.card.jpg"
+      "cardKey": "f9c24af3e89bc55f",
+      "card": "8f372894bd8135d91106.card.jpg",
+      "category": "think"
     },
     {
       "kind": "philosophy",
@@ -286,5 +289,23 @@
     "card": "36008de7911ec2ed51be.card.jpg",
     "cardKey": "f60209366f8c9001",
     "cardAlt": ""
-  }
+  },
+  "categories": [
+    {
+      "id": "buid",
+      "name": "Build"
+    },
+    {
+      "id": "think",
+      "name": "Think"
+    },
+    {
+      "id": "world",
+      "name": "World"
+    },
+    {
+      "id": "life",
+      "name": "Life"
+    }
+  ]
 }
