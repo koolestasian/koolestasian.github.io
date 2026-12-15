@@ -9,6 +9,16 @@ assert.equal(process.cwd(),process.env.TEST_COPY);
 assert(process.cwd().startsWith(require('node:os').tmpdir()+path.sep));
 const python = process.env.PYTHON;
 const read = file => fs.readFileSync(file,'utf8');
+// The flow adds a project to Home, which fits six. Make room in this disposable copy if Home is full.
+{
+  const seed = JSON.parse(read('content/site.json'));
+  const onHome = seed.projects.filter(p=>p.listed !== false && p.direct);
+  if (seed.projects.filter(p=>p.listed !== false).length >= 6 && onHome.length) {
+    onHome.at(-1).listed = false;
+    fs.writeFileSync('content/site.json',JSON.stringify(seed,null,2)+'\n');
+  }
+}
+const crops = () => fs.readdirSync('content/media').filter(name=>name.endsWith('.crop.webp'));
 const git = (...args) => execFileSync('git',args,{encoding:'utf8'});
 function verify() {
   git('add','-A');
@@ -38,7 +48,7 @@ async function run(browser, editor, visitor) {
     return data;
   }
   async function upload(file) {
-    await p.locator('input[type=file]').setInputFiles(file);
+    await p.locator('input[type=file]').first().setInputFiles(file);  // The cover or portrait, not the share card.
     await p.locator('canvas').waitFor();
     await p.getByLabel('Zoom').fill('160');
     await p.getByLabel('Horizontal').fill('70');
@@ -98,16 +108,27 @@ async function run(browser, editor, visitor) {
   await btn('Site');
   await p.getByText('Labels and accessibility').click();
   await fill('contactNav','Connect');
+  // Search and sharing: a verification code reaches Home, and a new role redraws the Home share card.
+  const search = p.locator('details',{has:p.locator('summary',{hasText:'Search, sharing and AI assistants'})});
+  await search.locator('summary').click();
+  await search.locator('[name=google]').fill('studio-test-token-123');
+  await search.locator('[name=role]').fill('A role written in the studio test.');
+  const oldCard = initial.seo?.card;
   await submit();
-  const media = fs.readdirSync('content/media');
+  const media = crops();
   const originalCovers = new Set(initial.projects.map(p=>p.cover).filter(Boolean));
   const saved = JSON.parse(read('content/site.json'));
+  assert.equal(saved.seo.google,'studio-test-token-123');
+  assert(saved.seo.card && saved.seo.card !== oldCard && fs.existsSync('content/media/'+saved.seo.card));
+  assert.match(saved.seo.cardKey,/^[0-9a-f]{16}$/);
   assert.equal(media.length,new Set([...originalCovers,saved.portrait,saved.projects[position].cover]).size);
-  for (const file of media) assert(!fs.readFileSync('content/media/'+file).includes(marker));
+  for (const file of fs.readdirSync('content/media')) assert(!fs.readFileSync('content/media/'+file).includes(marker));
   await v.goto(visitor);
   assert.equal(await v.innerText('.hero p'),'Intro changed once.');
   assert.equal(await v.innerText('.address a'),initial.email);
   assert.equal(await v.innerText('nav a:last-of-type'),'Connect');
+  assert.equal(await v.getAttribute('meta[name=google-site-verification]','content'),'studio-test-token-123');
+  assert.equal(await v.getAttribute('meta[property="og:image"]','content'),'https://koolestasian.github.io/assets/'+saved.seo.card);
   await v.locator('.portrait').scrollIntoViewIfNeeded();
   await v.locator('.portrait').evaluate(i=>i.decode());
   assert.equal(await v.locator('.portrait').evaluate(i=>i.naturalWidth),640);
@@ -129,7 +150,7 @@ async function run(browser, editor, visitor) {
   await v.goto(visitor);
   assert.equal(await v.getAttribute('.primary','href'),'#work');
   assert.equal(await v.locator('.portrait').count(),0);
-  assert.equal(fs.readdirSync('content/media').length,originalCovers.size);
+  assert.equal(crops().length,originalCovers.size);
   assert(!read('content/site.json').includes('Small & Useful'));
   assert(!fs.existsSync('content/small-useful.story.txt'));
   verify();

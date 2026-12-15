@@ -24,6 +24,7 @@ import re
 
 from build import (
     ROOT, CONTENT, GUIDE, MEDIA, ORIGIN, build, check_slug, load, photo, read, upgrade, write_output,
+    CARD, card_image, site_origin,
 )
 
 LOCAL = ROOT / ".local"
@@ -35,6 +36,10 @@ SITE = CONTENT / "site.json"
 TOKEN = secrets.token_hex(24)
 LOCK = threading.Lock()
 PREFIX = "data:image/webp;base64,"
+JPEG = "data:image/jpeg;base64,"
+JFIF = b"\xff\xe0\x00\x10JFIF\x00\x01\x01\x00\x00\x01\x00\x01\x00\x00"
+# Artwork and font the share-card renderer in Studio draws with (same origin, so the canvas can export).
+CARD_ART = {"art/" + name: ROOT / "src" / "assets" / name for name in ("seattle.webp", "work.webp", "dm-sans.woff2")}
 
 
 def encode(value):
@@ -58,8 +63,38 @@ def entries(site):
 
 def pictures(site):
     yield site, "portrait"
+    if "seo" in site:
+        yield site["seo"], "card"
     for project in entries(site):
         yield project, "cover"
+        if not project.get("direct"):
+            yield project, "card"
+
+
+def media(field):
+    """Data URL prefix, validator, file pattern and suffix for an image field."""
+    if field == "card":
+        return JPEG, card_image, CARD, ".card.jpg"
+    return PREFIX, photo, MEDIA, ".crop.webp"
+
+
+def clean_card(value):
+    if not value.startswith(JPEG):
+        raise ValueError("Make the share card again.")
+    data = base64.b64decode(value[len(JPEG):], validate=True)
+    # Keep the image data only: Chrome may add a color profile, uploads may carry EXIF.
+    parts, i = [b"\xff\xd8", JFIF], 2
+    while i + 4 <= len(data) and data[i] == 0xFF:
+        marker, length = data[i+1], int.from_bytes(data[i+2:i+4], "big")
+        if marker == 0xDA:
+            parts.append(data[i:])
+            return JPEG + base64.b64encode(card_image(b"".join(parts))).decode()
+        if marker in (0xC0, 0xC4, 0xDB, 0xDD):
+            parts.append(data[i:i+2+length])
+        elif not (0xE0 <= marker <= 0xEF or marker == 0xFE):
+            break
+        i += 2 + length
+    raise ValueError("Make the share card again. Studio expects a baseline JPEG.")
 
 
 def clean_crop(value):
@@ -83,10 +118,11 @@ def state():
     site = load()
     for obj, field in pictures(site):
         if name := obj.get(field):
-            if not MEDIA.fullmatch(name):
+            prefix, valid, pattern, _ = media(field)
+            if not pattern.fullmatch(name):
                 raise ValueError("Reimport image with the editor.")
             data = checked(CONTENT / "media" / name).read_bytes()
-            obj[field] = PREFIX + base64.b64encode(photo(data)).decode()
+            obj[field] = prefix + base64.b64encode(valid(data)).decode()
     if PROFILES.exists():
         for index, profile in json.loads(read(PROFILES)):
             site["profiles"].insert(index, profile)
@@ -101,12 +137,17 @@ def prepare(model):
     private = [[i, p] for i, p in enumerate(profiles) if p.get("hidden") or not p.get("url")]
     site["profiles"] = [p for p in profiles if not p.get("hidden") and p.get("url")]
     uploads = {}
+    for p in entries(site):
+        if p.get("direct"):  # Repository links have no page, so no share card.
+            for key in ("card", "cardKey", "cardAlt"):
+                p.pop(key, None)
     for obj, field in pictures(site):
         if value := obj.get(field):
-            if not value.startswith(PREFIX):
+            prefix, valid, _, suffix = media(field)
+            if not value.startswith(prefix):
                 raise ValueError("Choose an image to crop.")
-            data = photo(base64.b64decode(value[len(PREFIX):], validate=True))
-            obj[field] = digest(data)[:20] + ".crop.webp"
+            data = valid(base64.b64decode(value[len(prefix):], validate=True))
+            obj[field] = digest(data)[:20] + suffix
             uploads[obj[field]] = data
     generated = build(site, uploads)
     paths = {CONTENT / "media" / key: data for key, data in uploads.items()}
@@ -223,7 +264,7 @@ def sections(files, site):
 
 def response(model, files):
     rev = revision(model)
-    return {**model, "origin": ORIGIN, "revision": rev, "undo": bool(history_for(model, rev)),
+    return {**model, "origin": site_origin(model["site"]), "defaultOrigin": ORIGIN, "revision": rev, "undo": bool(history_for(model, rev)),
             "sections": sections(files, model["site"])}
 
 
@@ -231,10 +272,12 @@ def cleaned(payload):
     model = {"site": payload["site"], "hidden": payload["hidden"]}
     for obj, field in pictures(model["site"]):
         if obj.get(field):
-            obj[field] = clean_crop(obj[field])
+            obj[field] = clean_card(obj[field]) if field == "card" else clean_crop(obj[field])
     for draft in model["hidden"]:
         if draft.get("cover"):
             draft["cover"] = clean_crop(draft["cover"])
+        if draft.get("card"):
+            draft["card"] = clean_card(draft["card"])
     for item in entries(model["site"]):
         item["story"] = item.get("story", "").strip()
     return model
@@ -401,7 +444,7 @@ def publish(payload):
         detail = (pushed.stderr or pushed.stdout).strip().splitlines()[-2:]
         raise ValueError(f"Saved as local commit {commit}, but GitHub refused the push: {' '.join(detail)} "
                          "Fix that, then click Publish again.")
-    return {"commit": commit, "files": before["files"], "actions": ACTIONS, "live": ORIGIN}
+    return {"commit": commit, "files": before["files"], "actions": ACTIONS, "live": site_origin(load())}
 
 
 REPORTER = b"""<script>(()=>{if(parent===window)return;
@@ -443,6 +486,10 @@ class Handler(BaseHTTPRequestHandler):
         if self.server.editor and key == "health":
             return self.send(encode({"studio": True, "version": VERSION}))
         if self.server.editor:
+            if key in CARD_ART:
+                data = CARD_ART[key].read_bytes()
+                kind = "font/woff2" if key.endswith(".woff2") else "image/webp"
+                return self.send(data, kind)
             if key not in ("index.html", "editor.css", "editor.js"):
                 return self.send_error(404)
             data = read(ROOT / "editor" / key).replace("@TOKEN@", TOKEN).replace("@PREVIEW@", preview).encode()

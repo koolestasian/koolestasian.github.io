@@ -20,6 +20,31 @@ BASE = ["assets/" + name for name in (
 )] + ["main.css", "site.js", "whistler.js"]
 REPLAY = ["budget.json", "budget_probe.py.txt", "replay.js"]
 MEDIA = re.compile(r"[0-9a-f]{20}\.crop\.webp")
+# Share cards: 1200x630 JPEGs that Studio renders from the site's artwork.
+CARD = re.compile(r"[0-9a-f]{20}\.card\.jpg")
+CARD_SIZE = (1200, 630)
+CARD_VERSION = 1
+# Search, sharing and AI-assistant settings. Every key is optional; blank turns a feature off.
+SEO = dict(domain="", title="", description="", role="", school="", topics="", google="", bing="",
+           indexnow="", analytics="", analyticsId="", card="", cardKey="", cardAlt="")
+# Crawlers named in robots.txt. All are allowed; naming them makes the choice explicit.
+# Tokens from each provider's crawler documentation, checked 2026-12-14.
+CRAWLERS = [
+    ("Search engines", ["Googlebot", "bingbot", "Applebot", "DuckDuckBot"]),
+    ("AI search indexes", ["OAI-SearchBot", "Claude-SearchBot", "PerplexityBot", "DuckAssistBot",
+                           "meta-webindexer", "Amzn-SearchBot", "MistralAI-Index"]),
+    ("Fetches a person asks an assistant to make", ["ChatGPT-User", "Claude-User", "Perplexity-User",
+                                                    "Meta-ExternalFetcher", "Amzn-User", "MistralAI-User"]),
+    ("AI training", ["GPTBot", "ClaudeBot", "Google-Extended", "Applebot-Extended", "Meta-ExternalAgent",
+                     "CCBot", "Amazonbot", "MistralAI-Training"]),
+]
+# Privacy-friendly analytics, off until a provider and site code are set in Studio.
+ANALYTICS = {
+    "goatcounter": (r"[a-z0-9][a-z0-9-]{1,49}", "https://gc.zgo.at/count.js",
+                    '<script data-goatcounter="https://{id}.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>'),
+    "cloudflare": (r"[0-9a-f]{32}", "https://static.cloudflareinsights.com/beacon.min.js",
+                   '<script defer src="https://static.cloudflareinsights.com/beacon.min.js" data-cf-beacon=\'{{"token": "{id}"}}\'></script>'),
+}
 
 
 def read_bytes(path):
@@ -64,7 +89,77 @@ def upgrade(site):
     ])
     for key, label in EXTRA_LABELS.items():
         site["labels"].setdefault(key, label)
+    seo = site.setdefault("seo", {})
+    for key, value in SEO.items():
+        seo.setdefault(key, value)
     return site
+
+
+def settings(site):
+    """Search and sharing settings with defaults, also for undo snapshots saved before they existed."""
+    return {**SEO, **site.get("seo", {})}
+
+
+def site_origin(site):
+    domain = settings(site)["domain"].strip().lower()
+    if not domain:
+        return ORIGIN
+    if (not re.fullmatch(r"(?=.{4,253}$)(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}", domain)
+            or domain.endswith((".local", ".localhost", ".github.io"))):
+        raise ValueError("Custom domain: enter a name such as example.com, without https:// or a path.")
+    return f"https://{domain}/"
+
+
+def card_image(data):
+    """Accept only a baseline 1200x630 JPEG with no metadata segments (EXIF, XMP, ICC or comments)."""
+    size, i = None, 2
+    if data[:2] != b"\xff\xd8" or data[-2:] != b"\xff\xd9" or not 2_000 < len(data) < 1_500_000:
+        raise ValueError("Make the share card again in Studio. Expected a 1200x630 JPEG.")
+    while i + 4 <= len(data):
+        marker, length = data[i:i+2], int.from_bytes(data[i+2:i+4], "big")
+        if marker[0] != 0xFF or length < 2:
+            break
+        if marker[1] == 0xC0:
+            size = (int.from_bytes(data[i+7:i+9], "big"), int.from_bytes(data[i+5:i+7], "big"))
+        elif marker[1] == 0xDA:
+            if size == CARD_SIZE:
+                return data
+            break
+        elif marker[1] == 0xE0 and data[i+4:i+9] != b"JFIF\0" or marker[1] not in (0xC4, 0xDB, 0xDD, 0xE0):
+            break
+        i += 2 + length
+    raise ValueError("Make the share card again in Studio. Expected a metadata-free 1200x630 JPEG.")
+
+
+def card_key(site, item=None):
+    """Fingerprint of what an automatic card shows. Studio computes the same value to know when to redraw."""
+    seo = settings(site)
+    if item is None:
+        inputs = ["site", site["name"], seo["role"] or site["description"], "scene"]
+    else:
+        art = "cover" if item.get("cover") else item.get("art") or "scene"
+        inputs = [item.get("kind") or "project", item["title"], item["summary"], art]
+    inputs += [urlsplit(site_origin(site)).hostname, site["palette"], CARD_VERSION]
+    text = json.dumps(inputs, ensure_ascii=False, separators=(",", ":"))
+    return hashlib.sha256(text.encode()).hexdigest()[:16]
+
+
+def names(full):
+    """'Khanh (Kevin) Pham' is also known as 'Khanh Pham' and 'Kevin Pham'."""
+    match = re.fullmatch(r"\s*(\S+)\s+\(([^()]+)\)\s+(.+?)\s*", full)
+    return [f"{match[1]} {match[3]}", f"{match[2]} {match[3]}"] if match else []
+
+
+def markdown(text, refs):
+    """Story text is already close to Markdown. Expand evidence shortcuts and drop section IDs."""
+    def link(m):
+        label, target = m.groups()
+        if target.startswith("$"):
+            key, _, rest = target[1:].partition("/")
+            target = refs[key] + "/" + rest
+        return f"[{label}]({target})"
+    text = re.sub(r"\[([^\]]+)\]\(([^)]+)\)", link, text)
+    return re.sub(r"(?m)^(## )?\{#[\w-]+\} ", r"\1", text)
 
 
 def photo(data):
@@ -293,6 +388,16 @@ def destination(p, field=None):
     return p["slug"] + ".html" + suffix
 
 
+def dated(item):
+    """Schema.org dates for an item, when it has them."""
+    result = {}
+    if item.get("published"):
+        result["datePublished"] = item["published"]
+    if item.get("updated") or item.get("published"):
+        result["dateModified"] = item.get("updated") or item["published"]
+    return result
+
+
 def timestamp(value):
     day = date.fromisoformat(value)
     return f'<time datetime="{value}">{day:%b} {day.day}, {day.year}</time>'
@@ -358,7 +463,43 @@ def build(site, uploads=None):
     def render(template, **values):
         return Template(read(SRC / template)).substitute({**shared, **values})
 
-    def page(slug, title, desc, content):
+    seo, origin = settings(site), site_origin(site)
+    for key, pattern, problem in (("google", r"[\w-]{10,100}", "Google Search Console token"),
+                                  ("bing", r"[0-9A-Fa-f]{32}", "Bing Webmaster token"),
+                                  ("indexnow", r"[A-Za-z0-9-]{8,128}", "IndexNow key")):
+        if seo[key] and not re.fullmatch(pattern, seo[key]):
+            raise ValueError(f"Check the {problem}. Paste only the code, not the whole tag.")
+    if seo["analytics"]:
+        if seo["analytics"] not in ANALYTICS:
+            raise ValueError("Choose GoatCounter, Cloudflare or no analytics.")
+        if not re.fullmatch(ANALYTICS[seo["analytics"]][0], seo["analyticsId"]):
+            raise ValueError("Analytics: paste the site code your analytics service shows.")
+    for key, limit in (("title", 90), ("description", 300), ("role", 160)):
+        if len(seo[key]) > limit:
+            raise ValueError(f"Shorten the search {key} to {limit} characters.")
+    for item in projects + site["pages"]:
+        if len(item.get("seoTitle", "")) > 90 or len(item.get("seoDescription", "")) > 300:
+            raise ValueError(f"{item['slug']}: shorten the search title or description.")
+    plain_name = site["name"]
+    person_ref = {"@type": "Person", "@id": origin + "#person", "name": plain_name, "url": origin}
+    public_profiles = [p["url"] for p in site["profiles"] if p.get("url") and not p.get("hidden")]
+    x_handle = next((urlsplit(u).path.strip("/") for u in public_profiles
+                     if urlsplit(u).hostname in ("x.com", "twitter.com") and urlsplit(u).path.strip("/")), "")
+    listing = []  # (url, lastmod) for the sitemap, in page order
+
+    def card(name, owner):
+        if not CARD.fullmatch(name):
+            raise ValueError(f"{owner}: make the share card again in Studio.")
+        path = CONTENT / "media" / name
+        if path.resolve() != path:
+            raise ValueError("Linked media paths are not allowed.")
+        data = uploads[name] if uploads and name in uploads else read_bytes(path)
+        files["assets/" + name] = card_image(data)
+        return origin + "assets/" + name
+
+    default_card = card(seo["card"], "Site") if seo["card"] else ""
+
+    def page(slug, title, desc, content, item=None, schema=None):
         home = slug == "index"
         base = "" if home else "./"
         about_link = "about.html" if "about" in pages else base + "#about"
@@ -367,10 +508,51 @@ def build(site, uploads=None):
             links = f'<a href="writing.html">{shared["writingNav"]}</a>' + nav
             nav = (f'<span class="sections">{links}</span><details class="menu">'
                    f'<summary>{shared["menu"]}</summary><div>{links}</div></details>')
+        item = item or {}
+        title, desc = item.get("seoTitle") or title, item.get("seoDescription") or desc
+        url = origin + ("" if home else slug + ".html")
+        post = item.get("kind") == "post"
+        image = card(item["card"], slug) if item.get("card") else default_card
+        alt = item.get("cardAlt") or (seo["cardAlt"] if image == default_card else "") or (
+            f"{item['title']} · {plain_name}" if item else plain_name)
+        tags = [("og:site_name", plain_name), ("og:type", "article" if post else "website"),
+                ("og:url", url), ("og:title", title), ("og:description", desc)]
+        if image:
+            tags += [("og:image", image), ("og:image:type", "image/jpeg"), ("og:image:width", "1200"),
+                     ("og:image:height", "630"), ("og:image:alt", alt)]
+        else:  # Content from before share cards existed.
+            tags += [("og:image", origin + "assets/seattle.webp"), ("og:image:alt", site["labels"]["shareAlt"])]
+        if post:
+            tags.append(("article:published_time", item["published"]))
+            if item.get("updated"):
+                tags.append(("article:modified_time", item["updated"]))
+        meta = [f'<meta property="{k}" content="{escape(v)}">' for k, v in tags]
+        meta.append('<meta name="twitter:card" content="summary_large_image">')
+        if x_handle:
+            meta.append(f'<meta name="twitter:creator" content="@{escape(x_handle)}">')
+        if home:
+            if seo["google"]:
+                meta.append(f'<meta name="google-site-verification" content="{escape(seo["google"])}">')
+            if seo["bing"]:
+                meta.append(f'<meta name="msvalidate.01" content="{escape(seo["bing"])}">')
+        if posts:
+            meta.append(f'<link rel="alternate" type="application/atom+xml" title="{escape(plain_name)} · '
+                        f'{shared["writingNav"]}" href="{origin}feed.xml">')
+        graph = schema or {"@type": "WebPage"}
+        graph = {"@context": "https://schema.org", **graph, "@id": url, "url": url,
+                 "name": title, "description": desc, "inLanguage": "en",
+                 "isPartOf": {"@type": "WebSite", "@id": origin + "#website", "url": origin, "name": plain_name}}
+        if image:
+            graph["image"] = image
+        data = json.dumps(graph, ensure_ascii=False, indent=1).replace("<", "\\u003c")
+        meta.append(f'<script type="application/ld+json">\n{data}\n</script>')
+        if seo["analytics"]:
+            meta.append(ANALYTICS[seo["analytics"]][2].format(id=seo["analyticsId"]))
         html = render("layout.html", nav=nav, title=escape(title), desc=escape(desc), content=content,
-                      url=ORIGIN + ("" if home else slug + ".html"),
+                      url=url, meta="\n".join("  " + line for line in meta),
                       kind="home" if home else "story", base=base)
         files[slug + ".html"] = html.encode()
+        listing.append((url, item.get("updated") or item.get("published") or ""))
 
     def image(name, alt, style):
         if not MEDIA.fullmatch(name):
@@ -455,19 +637,23 @@ def build(site, uploads=None):
             next_link = (f'<div class="next"><a href="{destination(following)}">{shared["next"]} '
                          f'<strong>{escape(following["title"])}</strong></a></div>')
         role = f'<p class="role">{escape(p["role"])}</p>' if p.get("role") else ""
+        about = {"@type": "CreativeWork", "name": p["title"], "description": p["summary"]}
+        if p.get("repo"):
+            about.update({"@type": "SoftwareSourceCode", "codeRepository": p["repo"]})
         page(slug, p["title"] + " — " + site["name"], p["summary"],
              render("story.html", projectTitle=title, body=body, cover=cover, nextLink=next_link,
-                    byline=meta(p), role=role))
+                    byline=meta(p), role=role),
+             p, {"@type": "WebPage", "author": person_ref, "about": about, **dated(p)})
 
     def prose(item):
         cover = image(item["cover"], item.get("alt", ""), "cover") if item.get("cover") else ""
         links = related([p for p in projects if p["slug"] in item.get("related", [])], shared["related"])
         return cover + story(item, refs) + links
 
-    def article(slug, title, summary, back, content):
+    def article(slug, title, summary, back, content, item=None, schema=None):
         page(slug, title + " — " + site["name"], summary,
              f'<article class="wrap essay"><a class="text-link" href="{back[0]}">{back[1]}</a>'
-             f'<h1>{escape(title)}</h1><div class="prose">{content}</div></article>')
+             f'<h1>{escape(title)}</h1><div class="prose">{content}</div></article>', item, schema)
 
     home_link = ("./#top", shared["name"])
     philosophy = pages.get("philosophy")
@@ -482,11 +668,14 @@ def build(site, uploads=None):
                 content += (f'<p>{escape(philosophy["summary"])}</p>'
                             f'<a class="text-link" href="philosophy.html">{shared["readPage"]}</a>')
                 article("philosophy", philosophy["title"], philosophy["summary"],
-                        ("about.html#philosophy", shared["aboutNav"]), meta(philosophy) + prose(philosophy))
+                        ("about.html#philosophy", shared["aboutNav"]), meta(philosophy) + prose(philosophy),
+                        philosophy, {"@type": "WebPage", "author": person_ref, **dated(philosophy)})
             else:
                 content += prose(philosophy)
-        article("about", about_page["title"], about_page["summary"], home_link, content)
+        article("about", about_page["title"], about_page["summary"], home_link, content,
+                about_page, {"@type": "AboutPage", "mainEntity": person_ref, **dated(about_page)})
 
+    bodies = {}
     if posts:
         archive = []
         for i, post in enumerate(posts):
@@ -495,14 +684,20 @@ def build(site, uploads=None):
                            f'<h2>{title}</h2><p>{summary}</p></a>')
             latest.append((post.get("updated") or post["published"], destination(post), title, summary))
             extra = related(posts[i+1:i+2], shared["older"])
+            bodies[post["slug"]] = prose(post)
             article(post["slug"], post["title"], post["summary"], ("writing.html", shared["writingNav"]),
-                    meta(post) + prose(post) + extra)
+                    meta(post) + prose(post) + extra, post,
+                    {"@type": "BlogPosting", "headline": post["title"][:110], "author": person_ref,
+                     "mainEntityOfPage": origin + post["slug"] + ".html", **dated(post)})
         if philosophy:
             href = "philosophy.html" if philosophy.get("standalone") else "about.html#philosophy"
             archive.append(f'<a class="post" href="{href}"><h2>{escape(philosophy["title"])}</h2>'
                            f'<p>{escape(philosophy["summary"])}</p></a>')
         article("writing", site["labels"]["writingNav"], posts[0]["title"] + " — " + site["name"],
-                home_link, "".join(archive))
+                home_link, "".join(archive), None,
+                {"@type": "CollectionPage", "author": person_ref, "hasPart": [
+                    {"@type": "BlogPosting", "headline": post["title"][:110], "url": origin + post["slug"] + ".html",
+                     "datePublished": post["published"]} for post in posts]})
 
     news = ""
     if latest:
@@ -512,14 +707,93 @@ def build(site, uploads=None):
                 f'<a href="{href}"><strong>{title}</strong> {summary}</a></aside>')
     about = "".join(f"<p>{inline(s, refs)}</p>" for s in re.split(r"\n\s*\n", site["about"].strip()))
     clock = f'<span id="clock" data-zone="{shared["timezone"]}"></span>'
-    page("index", site["name"] + " — " + site["tagline"], site["description"],
+    person = {**person_ref, "alternateName": names(plain_name), "email": "mailto:" + site["email"],
+              "description": seo["role"] or site["description"], "sameAs": public_profiles,
+              "homeLocation": {"@type": "Place", "name": site["location"]}}
+    if seo["school"]:
+        person["affiliation"] = {"@type": "CollegeOrUniversity", "name": seo["school"]}
+    if topics := [t.strip() for t in seo["topics"].split(",") if t.strip()]:
+        person["knowsAbout"] = topics
+    if site.get("portrait"):
+        person["image"] = origin + "assets/" + site["portrait"]
+    page("index", seo["title"] or site["name"] + " — " + site["tagline"], seo["description"] or site["description"],
          render("index.html", displayName=re.sub(r"(\([^()]+\))", r"<span>\1</span>", shared["name"]),
                 clock=clock if site["timezone"] else "", portrait=portrait, about=about,
                 notes="\n".join(notes), cards="\n".join(cards), news=news, intro=intro,
-                primary=f'<a class="primary" href="{target}">{primary}</a>'))
+                primary=f'<a class="primary" href="{target}">{primary}</a>'),
+         None, {"@type": "ProfilePage", "mainEntity": person})
+    files.update(discovery(site, seo, origin, listing, refs, posts, bodies))
     fingerprint(files)
-    validate(files, site["email"])
+    validate(files, site["email"], origin)
     return files
+
+
+def discovery(site, seo, origin, listing, refs, posts, bodies):
+    """Files for crawlers, feed readers and AI assistants, generated from the same content as the pages."""
+    out = {}
+    listing = sorted(listing, key=lambda row: row[0] != origin)  # Home first, then page order.
+    rows = "".join(f"  <url><loc>{escape(url)}</loc>" + (f"<lastmod>{day}</lastmod>" if day else "") + "</url>\n"
+                   for url, day in listing)
+    out["sitemap.xml"] = ('<?xml version="1.0" encoding="UTF-8"?>\n'
+                          '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n' + rows + "</urlset>\n")
+    robots = [f"# {site['name']}. Search engines and AI assistants may crawl, quote and link to this site.",
+              "User-agent: *", "Allow: /", ""]
+    for label, agents in CRAWLERS:
+        robots += [f"# {label}"] + [f"User-agent: {agent}" for agent in agents] + ["Allow: /", ""]
+    out["robots.txt"] = "\n".join(robots + [f"Sitemap: {origin}sitemap.xml"]) + "\n"
+
+    # llms.txt (llmstxt.org): a plain summary with links to every public page. Drafts never reach `site`.
+    lines = [f"# {site['name']}", "", f"> {seo['description'] or site['description']}", ""]
+    if seo["role"]:
+        lines += [seo["role"], ""]
+    lines += [markdown(site["intro"].strip(), refs), ""]
+    lines += [markdown(part.strip(), refs) + "\n" for part in re.split(r"\n\s*\n", site["about"].strip())]
+    contact = [f"Email: [{site['email']}](mailto:{site['email']})"]
+    contact += [f"[{p['label']}]({p['url']})" for p in site["profiles"] if p.get("url") and not p.get("hidden")]
+    lines += [f"Based in {site['location']}. " + " · ".join(contact), ""]
+    lines += ["## Projects", ""]
+    for p in site["projects"]:
+        if p.get("listed", True):
+            url = p["link"] if p.get("direct") else origin + p["slug"] + ".html"
+            kind = " (repository)" if p.get("direct") else ""
+            lines.append(f"- [{p['title']}]({url}){kind}: {p.get('seoDescription') or p['summary']}")
+    pages = {p["slug"]: p for p in site["pages"]}
+    if posts:
+        lines += ["", "## Writing", ""]
+        lines += [f"- [{post['title']}]({origin}{post['slug']}.html): {post.get('seoDescription') or post['summary']}"
+                  f" ({post['published']})" for post in posts]
+        lines.append(f"- [Atom feed]({origin}feed.xml)")
+    lines += ["", "## Pages", "", f"- [Home]({origin}): {seo['title'] or site['name']}"]
+    if "about" in pages:
+        lines.append(f"- [{pages['about']['title']}]({origin}about.html): {pages['about']['summary']}")
+    if "philosophy" in pages and pages["philosophy"].get("standalone"):
+        lines.append(f"- [{pages['philosophy']['title']}]({origin}philosophy.html): {pages['philosophy']['summary']}")
+    lines.append(f"- [Sitemap]({origin}sitemap.xml)")
+    out["llms.txt"] = "\n".join(lines).rstrip() + "\n"
+
+    if posts:
+        def stamp(day):
+            return day + "T00:00:00Z"
+        newest = max(post.get("updated") or post["published"] for post in posts)
+        entries = "".join(
+            f'  <entry>\n    <title>{escape(post["title"])}</title>\n'
+            f'    <link href="{origin}{post["slug"]}.html"/>\n    <id>{origin}{post["slug"]}.html</id>\n'
+            f'    <published>{stamp(post["published"])}</published>\n'
+            f'    <updated>{stamp(post.get("updated") or post["published"])}</updated>\n'
+            f'    <summary>{escape(post["summary"])}</summary>\n'
+            f'    <content type="html" xml:base="{origin}">{escape(bodies[post["slug"]])}</content>\n  </entry>\n'
+            for post in posts)
+        out["feed.xml"] = (f'<?xml version="1.0" encoding="utf-8"?>\n<feed xmlns="http://www.w3.org/2005/Atom">\n'
+                           f'  <title>{escape(site["name"])} · {escape(site["labels"]["writingNav"])}</title>\n'
+                           f'  <link href="{origin}writing.html"/>\n  <link rel="self" href="{origin}feed.xml"/>\n'
+                           f'  <id>{origin}writing.html</id>\n  <updated>{stamp(newest)}</updated>\n'
+                           f'  <author><name>{escape(site["name"])}</name><uri>{origin}</uri></author>\n'
+                           + entries + "</feed>\n")
+    if seo["domain"]:
+        out["CNAME"] = urlsplit(origin).hostname + "\n"
+    if seo["indexnow"]:
+        out[seo["indexnow"] + ".txt"] = seo["indexnow"] + "\n"
+    return {name: text.encode() for name, text in out.items()}
 
 
 def fingerprint(files):
@@ -544,17 +818,18 @@ class Targets(HTMLParser):
             if attrs["id"] in self.ids:
                 raise ValueError(f"{self.name}: two sections use #{attrs['id']}. Rename one {{#{attrs['id']}}} anchor.")
             self.ids.add(attrs["id"])
-        if tag == "link" and attrs.get("rel") == "canonical":
+        if tag == "link" and attrs.get("rel") in ("canonical", "alternate"):
             return
         for key in ("href", "src"):
             if key in attrs:
                 self.links.append((tag, attrs[key]))
 
 
-def validate(files, email):
+def validate(files, email, origin=ORIGIN):
     pages = {}
+    scripts = {source for _, source, _ in ANALYTICS.values()}
     for name, data in files.items():
-        if name.endswith((".webp", ".woff2")):
+        if name.endswith((".webp", ".woff2", ".jpg")):
             continue
         raw = data.decode()
         if re.search(r"(?i)stealth|@(?:gmail|outlook|yahoo)\.|c:\\users|localhost|127\.0\.0\.1|onedrive|file://|\.pdf\b|\b(?:\d{3}[-. ]|\(\d{3}\) ?)\d{3}[-. ]\d{4}\b", raw):
@@ -576,13 +851,13 @@ def validate(files, email):
                 if key not in page.ids:
                     raise ValueError(f"teamsim: missing #{key}. Check the replay blocks and anchors.")
         for tag, link in page.links:
-            if tag == "a" and link == "mailto:" + email:
+            if tag == "a" and link == "mailto:" + email or tag == "script" and link in scripts:
                 continue
-            if tag == "a" and link.startswith("https://") and not link.startswith(ORIGIN):
+            if tag == "a" and link.startswith("https://") and not link.startswith(origin):
                 public_url(link)
                 continue
-            url = urlsplit(link.removeprefix(ORIGIN))
-            target = url.path or ("index.html" if link.startswith(ORIGIN) else name)
+            url = urlsplit(link.removeprefix(origin))
+            target = url.path or ("index.html" if link.startswith(origin) else name)
             if target in ("./", "/"):
                 target = "index.html"
             if (url.scheme or url.netloc or target not in files or not link

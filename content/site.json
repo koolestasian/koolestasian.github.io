@@ -79,7 +79,10 @@
       "featureAnchor": "grader",
       "listed": true,
       "repo": "https://github.com/koolestasian/teamsim",
-      "readme": "d70053583170a960072337d7136a73a10113aca2"
+      "readme": "d70053583170a960072337d7136a73a10113aca2",
+      "seoDescription": "teamsim is a simulated team workspace by Khanh (Kevin) Pham that tests whether a chat bot shares private messages with the wrong people. Changing “9” to “nine” got a leaked budget past both of its leak checks.",
+      "card": "3bfb41625ea8e8f6a33d.card.jpg",
+      "cardKey": "fbca691ae16955fe"
     },
     {
       "slug": "harness",
@@ -109,7 +112,10 @@
       "role": "I designed the handoff workflow and tested the prototype.",
       "listed": true,
       "repo": "https://github.com/koolestasian/harness",
-      "readme": "391ecb12b6dff7854745f6b9a8a95ae5c5b9c9f8"
+      "readme": "391ecb12b6dff7854745f6b9a8a95ae5c5b9c9f8",
+      "seoDescription": "Harness is a desktop app by Khanh (Kevin) Pham for handing a coding project from one AI agent to another. In 12 handoff runs every process exited cleanly, yet three terminal replies were incomplete.",
+      "card": "5dada9e11fce21861247.card.jpg",
+      "cardKey": "ca1f8760dd1193a5"
     },
     {
       "slug": "casefile",
@@ -144,7 +150,10 @@
       "role": "Technical lead for architecture, optimization and evaluation.",
       "listed": true,
       "repo": "https://github.com/koolestasian/casefile",
-      "readme": "2809ca4a8d31a76975c4b2b70fceae8e0a0bc1b5"
+      "readme": "2809ca4a8d31a76975c4b2b70fceae8e0a0bc1b5",
+      "seoDescription": "Casefile matches stolen-property reports to pawn records for human review. Khanh (Kevin) Pham led its architecture, optimization and evaluation for a case competition team; property matching went from 5.17 seconds to 95 milliseconds on 2,000 synthetic cases.",
+      "card": "fac79670450e31990985.card.jpg",
+      "cardKey": "674adf5d6083aacf"
     },
     {
       "slug": "medverify-fhir",
@@ -154,7 +163,8 @@
       "listed": true,
       "repo": "https://github.com/koolestasian/medverify-fhir",
       "readme": "52349110f63a07c2e20f6fa7988bebfb901b0282",
-      "link": "https://github.com/koolestasian/medverify-fhir"
+      "link": "https://github.com/koolestasian/medverify-fhir",
+      "seoDescription": "MedVerify-FHIR is a deterministic Rust and PyO3 verifier for Medicare coding rules and prior authorization requests, with an HL7 FHIR R4 Da Vinci PAS sandbox."
     },
     {
       "slug": "teamctx",
@@ -164,7 +174,19 @@
       "listed": true,
       "repo": "https://github.com/koolestasian/discord-team-context",
       "readme": "b8269153eb63704d7b2e72dcc5b216815b469b05",
-      "link": "https://github.com/koolestasian/discord-team-context"
+      "link": "https://github.com/koolestasian/discord-team-context",
+      "seoDescription": "teamctx is a read-only Discord MCP server, decision ledger and Q&A bot in Rust that gives coding agents persistent team context. Each decision links back to its original message."
+    },
+    {
+      "slug": "gtmagic",
+      "title": "GTMagic",
+      "direct": true,
+      "summary": "A hackathon team’s tool that tests marketing messages on synthetic customers built from real customer quotes.",
+      "seoDescription": "GTMagic is a hackathon team project that builds a synthetic audience from real customer quotes and has it choose blind between marketing messages.",
+      "listed": true,
+      "repo": "https://github.com/nsbogert/GTMagic",
+      "readme": "e48659bc05515b4f142f4ccb99fb93f70651402c",
+      "link": "https://github.com/nsbogert/GTMagic"
     }
   ],
   "labels": {
@@ -221,5 +243,21 @@
       "label": "X",
       "url": "https://x.com/kkoolestasianz"
     }
-  ]
+  ],
+  "seo": {
+    "domain": "",
+    "title": "Khanh (Kevin) Pham · Builds and tests software for AI agents",
+    "description": "Khanh (Kevin) Pham is a computer science and business student at the University of Washington in Seattle. He builds tools for AI agents and the tests that check them, from simulated team workspaces to deterministic verifiers, and links the evidence for each result.",
+    "role": "UW computer science and business student building AI agent tools and the tests that check them.",
+    "school": "University of Washington",
+    "topics": "AI agent evaluation, Simulated users, Deterministic verification, Rust, Python, HL7 FHIR",
+    "google": "",
+    "bing": "",
+    "indexnow": "",
+    "analytics": "",
+    "analyticsId": "",
+    "card": "33937fafcb9096c89a31.card.jpg",
+    "cardKey": "a7c9641e2e214782",
+    "cardAlt": ""
+  }
 }

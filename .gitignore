@@ -18,6 +18,7 @@
 !/content/media/
 /content/media/*
 !/content/media/*.crop.webp
+!/content/media/*.card.jpg
 !/README.md
 !/.github/
 /.github/*

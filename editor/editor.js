@@ -171,6 +171,10 @@ async function request(route) {
       try { new Intl.DateTimeFormat('en',{timeZone:site.timezone}); }
       catch { throw Error('Profile · Check your time zone or leave it empty to hide the clock.'); }
     }
+    if (route === 'save') {
+      $('#status').textContent = 'Drawing share cards…';
+      await refreshCards();
+    }
     const res = await fetch('/' + route, {method:'POST', headers:{
       'Content-Type':'application/json','X-Editor':$('meta[name=token]').content
     },body:JSON.stringify(route === 'save' ? model : {revision:model?.revision})});
@@ -350,6 +354,7 @@ function photo(obj, key, alt, title) {
     controls.append(upload);
     if (obj[key]) controls.append(button('Remove image',() => {
       obj[key] = obj[alt] = '';
+      if (key === 'cover' && obj.cardKey !== 'custom') obj.cardKey = '';
       changed(); render();
     }));
     block.append(controls,el('small','Or drop an image here. Only the crop is saved. Choose the original again to reframe.'));
@@ -395,6 +400,7 @@ function photo(obj, key, alt, title) {
         const data = canvas.toDataURL('image/webp',0.87);
         if (!data.startsWith('data:image/webp;')) throw Error('Use a browser that can export WebP, such as Chrome.');
         obj[key] = data;
+        if (key === 'cover' && obj.cardKey !== 'custom') obj.cardKey = '';
         changed();
       }
       crop();
@@ -403,6 +409,209 @@ function photo(obj, key, alt, title) {
     } catch(e) { message('Could not crop this file. Choose JPEG, PNG or WebP. ' + e.message); }
   }
   render();
+}
+// Share cards: 1200×630 JPEGs drawn from the site's own artwork. Link previews on LinkedIn,
+// Slack, Discord and X show them. build.py's card_key() computes the same fingerprint, and
+// tests/check.py fails when an automatic card no longer matches its title or summary.
+const CARD_VERSION = 1, CARD_W = 1200, CARD_H = 630;
+const ACCENT = {iris:'#7043b4', tide:'#075951', berry:'#8a184e'};
+const ART = {teamsim:0, harness:1, casefile:2};
+const cardHost = () => (site.seo.domain || '').trim().toLowerCase() || new URL(model.defaultOrigin).hostname;
+function cardInputs(item) {
+  const base = item ? [item.kind || 'project', item.title || '', item.summary || '',
+    item.cover ? 'cover' : item.art || 'scene'] : ['site', site.name, site.seo.role || site.description, 'scene'];
+  return [...base, cardHost(), site.palette, CARD_VERSION];
+}
+async function cardKey(item) {
+  const bytes = new TextEncoder().encode(JSON.stringify(cardInputs(item)));
+  const hash = new Uint8Array(await crypto.subtle.digest('SHA-256', bytes));
+  return [...hash.slice(0,8)].map(b=>b.toString(16).padStart(2,'0')).join('');
+}
+const cardAssets = {};
+function loadImage(src) {
+  return cardAssets[src] ??= new Promise((resolve, reject) => {
+    const img = new Image();
+    img.onload = () => resolve(img);
+    img.onerror = () => reject(Error('Could not load ' + src.slice(0,40)));
+    img.src = src;
+  });
+}
+async function cardFont() {
+  if (!cardAssets.font) {
+    const face = new FontFace('CardSans','url(art/dm-sans.woff2)',{weight:'100 1000'});
+    cardAssets.font = face.load().then(f=>document.fonts.add(f));
+  }
+  await cardAssets.font;
+}
+// Fill a box with part of an image, like CSS object-fit: cover. fx/fy pick the focus.
+function cover(ctx, img, [sx,sy,sw,sh], x, y, w, h, fx = .5, fy = .5) {
+  const scale = Math.max(w/sw, h/sh), cw = w/scale, ch = h/scale;
+  ctx.drawImage(img, sx + (sw-cw)*fx, sy + (sh-ch)*fy, cw, ch, x, y, w, h);
+}
+function lines(ctx, text, width, max) {
+  const words = String(text).split(/\s+/).filter(Boolean), out = [];
+  let line = '';
+  for (const word of words) {
+    const next = line ? line + ' ' + word : word;
+    if (ctx.measureText(next).width <= width || !line) line = next;
+    else { out.push(line); line = word; }
+  }
+  if (line) out.push(line);
+  if (out.length > max) {
+    out.length = max;
+    let last = out[max-1];
+    while (last && ctx.measureText(last + '…').width > width) last = last.replace(/\s*\S+$/,'');
+    out[max-1] = last + '…';
+  }
+  return out;
+}
+function fitted(ctx, text, width, max, from, to, weight) {
+  for (let size = from; ; size -= 2) {
+    ctx.font = weight + ' ' + size + 'px CardSans';
+    const result = lines(ctx, text, width, max);
+    if (size <= to || !result.length || !result.at(-1).endsWith('…')) return [size, result];
+  }
+}
+async function renderCard(item) {
+  await cardFont();
+  const canvas = document.createElement('canvas');
+  canvas.width = CARD_W; canvas.height = CARD_H;
+  const ctx = canvas.getContext('2d',{alpha:false});
+  const accent = ACCENT[site.palette] || ACCENT.iris, ink = '#201a36', muted = '#4f4664';
+  ctx.imageSmoothingEnabled = false;  // Pixel art stays crisp.
+  const scene = await loadImage('art/seattle.webp');
+  ctx.textBaseline = 'alphabetic';
+  if (!item) {
+    // Home: the Seattle scene, with name and role over the open sky on the left.
+    cover(ctx, scene, [0,0,scene.width,scene.height], 0, 0, CARD_W, CARD_H, 1, .5);
+    const fade = ctx.createLinearGradient(0,0,760,0);
+    fade.addColorStop(0,'rgba(252,247,255,.94)'); fade.addColorStop(.7,'rgba(252,247,255,.75)'); fade.addColorStop(1,'rgba(252,247,255,0)');
+    ctx.fillStyle = fade; ctx.fillRect(0,0,760,CARD_H);
+    const [size, name] = fitted(ctx, site.name, 640, 2, 76, 52, '800');
+    let y = 150;
+    ctx.fillStyle = ink;
+    for (const line of name) { y += size; ctx.fillText(line, 72, y); y += 8; }
+    ctx.fillStyle = muted;
+    const [roleSize, role] = fitted(ctx, site.seo.role || site.description, 560, 4, 34, 26, '500');
+    y += 24;
+    for (const line of role) { y += roleSize * 1.3; ctx.fillText(line, 72, y); }
+  } else {
+    // A page: text on the left, its artwork on the right.
+    ctx.fillStyle = '#fffcfa'; ctx.fillRect(0,0,CARD_W,CARD_H);
+    const x0 = 600;
+    if (item.cover) {
+      const img = await loadImage(item.cover);
+      cover(ctx, img, [0,0,img.width,img.height], x0, 0, CARD_W-x0, CARD_H);
+    } else if (item.art in ART) {
+      const work = await loadImage('art/work.webp'), panelH = work.height/3;
+      cover(ctx, work, [0,panelH*ART[item.art],work.width,panelH], x0, 0, CARD_W-x0, CARD_H);
+    } else {
+      cover(ctx, scene, [scene.width*.62,0,scene.width*.38,scene.height], x0, 0, CARD_W-x0, CARD_H, .5, 1);
+    }
+    ctx.fillStyle = accent; ctx.fillRect(0,0,14,CARD_H);
+    ctx.font = '700 26px CardSans'; ctx.fillStyle = accent;
+    ctx.fillText(lines(ctx, site.name, 470, 1)[0], 64, 104);
+    const [size, title] = fitted(ctx, item.title || 'Untitled', 470, 3, 70, 40, '800');
+    let y = 128;
+    ctx.fillStyle = ink;
+    for (const line of title) { y += size * 1.08; ctx.fillText(line, 64, y); }
+    const [small, summary] = fitted(ctx, item.summary || '', 470, Math.max(2, 6 - title.length), 30, 24, '500');
+    ctx.fillStyle = muted; y += 18;
+    for (const line of summary) { y += small * 1.32; ctx.fillText(line, 64, y); }
+  }
+  ctx.font = '600 24px CardSans'; ctx.fillStyle = item ? muted : ink;
+  ctx.fillText(cardHost(), item ? 64 : 72, CARD_H - 60);
+  const data = canvas.toDataURL('image/jpeg', .9);
+  if (!data.startsWith('data:image/jpeg;')) throw Error('Use a browser that can export JPEG, such as Chrome.');
+  return data;
+}
+// Before a save, redraw every automatic card whose text, art, palette or domain changed.
+async function refreshCards() {
+  const jobs = [[site.seo, null], ...entries().filter(p=>!p.direct).map(p=>[p,p])];
+  for (const [obj,item] of jobs) {
+    if (obj.cardKey === 'custom' && obj.card) continue;
+    const key = await cardKey(item);
+    if (obj.card && obj.cardKey === key) continue;
+    obj.card = await renderCard(item);
+    obj.cardKey = key;
+  }
+}
+function cardField(obj, item, parent, title) {
+  const block = el('div','','share');
+  parent.append(el('h3',title),block);
+  function render() {
+    block.replaceChildren();
+    if (obj.card) {
+      const img = el('img','','photo');
+      img.src = obj.card;
+      img.alt = 'Share card preview';
+      block.append(img);
+    }
+    const upload = el('label','Use my own image','upload'), file = el('input');
+    file.type = 'file';
+    file.accept = 'image/jpeg,image/png,image/webp';
+    upload.append(file);
+    const draw = button(obj.cardKey === 'custom' ? 'Use generated card' : obj.card ? 'Redraw card' : 'Make card', async () => {
+      try {
+        obj.card = await renderCard(item);
+        obj.cardKey = await cardKey(item);
+        changed(); render();
+      } catch(e) { message(e.message); }
+    });
+    block.append(row(draw,upload), el('small', obj.cardKey === 'custom'
+      ? 'Your own image, cropped to 1200 × 630. It stays until you switch back.'
+      : 'Drawn from your artwork and text. Saving redraws it when the title, summary or domain changes.'));
+    field(obj,'cardAlt','Card description',0,'Read out in link previews. Defaults to the page title and your name.',block);
+    file.onchange = async () => {
+      if (!file.files.length) return;
+      try {
+        const img = await createImageBitmap(file.files[0]);
+        const canvas = document.createElement('canvas');
+        canvas.width = CARD_W; canvas.height = CARD_H;
+        const ctx = canvas.getContext('2d',{alpha:false});
+        cover(ctx, img, [0,0,img.width,img.height], 0, 0, CARD_W, CARD_H);
+        obj.card = canvas.toDataURL('image/jpeg', .9);
+        obj.cardKey = 'custom';
+        changed(); render();
+      } catch(e) { message('Could not use this file. Choose JPEG, PNG or WebP. ' + e.message); }
+    };
+  }
+  render();
+}
+const hex = bytes => [...crypto.getRandomValues(new Uint8Array(bytes))].map(b=>b.toString(16).padStart(2,'0')).join('');
+function searchSettings() {
+  const seo = site.seo;
+  const box = disclosure('Search, sharing and AI assistants');
+  box.append(el('p','How search results, link previews and AI assistants describe you. Blank fields use the defaults shown.'));
+  field(seo,'title','Home title',0,'Shown in search results and link previews. Keep it under about 60 characters.',box)
+    .placeholder = site.name + ' — ' + site.tagline;
+  field(seo,'description','Home description',5,'Start with who you are and what you build. Search engines and assistants often quote this first sentence.',box)
+    .placeholder = site.description;
+  field(seo,'role','One-line role',2,'On the Home share card and in structured data.',box);
+  field(seo,'school','School',0,'Listed as your affiliation in structured data.',box);
+  field(seo,'topics','Topics',0,'Comma separated. Listed as what you know about.',box);
+  cardField(seo, null, box, 'Home share card');
+  box.append(el('h3','Domain'));
+  field(seo,'domain','Custom domain',0,'For example yourname.dev. Blank uses ' + new URL(model.defaultOrigin).hostname +
+    '. Also set it in GitHub → Settings → Pages, then save here so links and cards follow.',box);
+  box.append(el('h3','Search engine verification'));
+  field(seo,'google','Google Search Console code',0,'Only the content value of the google-site-verification tag.',box);
+  field(seo,'bing','Bing Webmaster Tools code',0,'Only the content value of the msvalidate.01 tag. Bing also feeds Copilot.',box);
+  const key = field(seo,'indexnow','IndexNow key',0,'Published as /<key>.txt so Bing and other IndexNow engines accept update pings.',box);
+  box.append(button('Generate IndexNow key',() => {key.value = seo.indexnow = hex(16); changed();}));
+  box.append(el('h3','Analytics'));
+  choose(seo,'analytics','Privacy-friendly analytics',[['','Off'],['goatcounter','GoatCounter'],['cloudflare','Cloudflare Web Analytics']],box);
+  field(seo,'analyticsId','Site code',0,'GoatCounter: the name before .goatcounter.com. Cloudflare: the token in its snippet. No cookies either way.',box);
+}
+function searchFields(p) {
+  const box = disclosure('Search and sharing');
+  if (!p.direct) {
+    field(p,'seoTitle','Search title',0,'Defaults to the title and your name.',box).placeholder = (p.title || 'Title') + ' — ' + site.name;
+  }
+  field(p,'seoDescription','Search description',4,
+    'Name the ' + (p.kind === 'post' ? 'post' : p.direct ? 'project' : 'page') + ' and say what it is in the first sentence. Defaults to the summary.',box)
+    .placeholder = p.summary || '';
+  if (!p.direct) cardField(p, p, box, 'Share card');
 }
 // A file dropped outside an image field would replace Studio and lose unsaved edits.
 addEventListener('dragover', e => {
@@ -659,7 +868,8 @@ function settings() {
   panel.append(el('h2','Site'),el('p','Choose a color pairing for day and night.'));
   choose(site,'palette','Accent',[['iris','Iris · original'],['tide','Tide · deep teal'],['berry','Berry · rose']]);
   field(site,'tagline','Browser title after your name');
-  field(site,'description','Search and sharing description',4);
+  field(site,'description','Default description',4,'Used when the Home description in Search, sharing and AI assistants is blank.');
+  searchSettings();
   const sources = disclosure('Evidence sources');
   field(site,'github','GitHub account URL',0,'Used for pinned sources and All repositories. Profile links are separate.',sources);
   for (const key in site.evidence) {
@@ -961,6 +1171,7 @@ function itemForm() {
     }
   }
   photo(p,'cover','alt','Cover artwork');
+  searchFields(p);
   panel.append(el('h3','Visibility'));
   panel.append(el('p',hidden ? 'Save to keep this draft on this computer. Include it only when the text and images can be public.' :
     'A saved public item enters the repository. Hiding it later cannot erase Git history.'));
