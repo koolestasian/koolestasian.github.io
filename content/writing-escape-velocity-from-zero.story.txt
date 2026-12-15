@@ -1,0 +1,55 @@
+> Starting from nothing strips away the illusion of the prebuilt ladder, leaving only one rational move: stop optimizing the menu in front of you and engineer escape velocity into worlds you were never supposed to enter.
+
+In 2020, while the world locked down, my father passed away from multiple myeloma in Vietnam. Cancer had already taken my grandparents. Now my mom, a dance teacher whose studios had just been shuttered by the pandemic, was left alone with two kids and no income while we waited two years for immigration paperwork to clear. Month by month, we watched our savings bleed down. When we finally landed in Washington State in April 2022, I assumed the worst part was behind us. That fall, my younger brother suddenly lost the ability to walk and was diagnosed with juvenile idiopathic arthritis.
+
+I graduated high school in 2023 with a 3.99 GPA, and walking across the stage felt completely hollow knowing my brother couldn't even climb the stadium stairs to watch. On his worst mornings, his joints were so swollen I had to carry him to the bathroom. I went to South Puget Sound Community College straight out of high school because my family needed me nearby. Between lectures, I rushed home to help with his daily injections, learning to keep my hands steady even when the needle made him flinch.
+
+People hear a background like that and instinctively try to sort it into one of two boxes: tragedy or charity. Both miss what actually happened. Starting from true zero gives you a cold, unsentimental advantage that almost nobody who grows up inside a padded pipeline ever develops. It destroys the illusion that the default path is going to save you. When the visible menu in front of you is terrible, you stop trying to be the best competitor inside a rigged room and start studying how the architecture itself can be broken open.
+
+---
+
+## I. Against the Visible Menu
+
+The French theorist René Girard observed that human desire is overwhelmingly mimetic: people fight brutally over the exact same legible tracks simply because everyone around them is pointing in the same direction. If you grow up inside a well-resourced system, the trap is subtle. The next rung is always brightly lit, so you spend twenty years climbing without ever asking whether the ladder leans against a wall worth scaling.
+
+Starting with nothing breaks mimetic gravity. You cannot afford to play a consensus game where the entry ticket requires ten years of head start you never had. Instead, you are forced to evaluate every decision by a completely different geometry.
+
+Complexity theorist Stuart Kauffman coined a concept from evolutionary biology called the adjacent possible. At any given point in time, most of the real world is unreachable from where you stand. You cannot leap straight from point A to point Z because the doors to Z do not even exist inside your current environment. What you can do is move into a new room that permanently alters which doors appear next.
+
+In April 2022, transferring to UW Computer Science, winning the Jack Kent Cooke Scholarship, and building AI systems were not difficult goals on a checklist. They sat completely outside my reachable universe. If I had optimized for immediate return, keeping my head down and taking the safest paycheck in front of me, my trajectory would have stayed linear forever. Every decisive move I made had to be priced on one criterion: not what it pays out today, but how violently it expands the radius of what becomes possible tomorrow.
+
+---
+
+## II. Moving Before the Map Exists
+
+Standard career advice is built on a fantasy called causation. You choose a clean destination, audit the prerequisites, map out ten predictable steps, and execute in order. That method works nicely if someone already handed you the map.
+
+Entrepreneurship researcher Saras Sarasvathy studied how founders actually operate under radical uncertainty and named the opposite logic effectuation. You do not wait for a complete roadmap. You take inventory of whatever raw materials are sitting in your hands right now, calculate what you can afford to lose, and push directly against reality until hidden information is forced into view.
+
+At community college, I had no pedigree, no warm introductions, and no insider playbook. What I had was an office job in Transition Studies, a Phi Theta Kappa chapter starting from scratch, a legislative internship representing 278,000 community college students across Washington, and the nerve to walk into my college president's office with ambitions that looked completely disconnected from my resume. From the outside, setting targets before you have proof they are realistic looks naive. In practice, moving before the path is visible is the only mechanism by which the path ever renders. Uncertainty is not a wall. It is an information market that pays out exclusively to people willing to touch it.
+
+---
+
+## III. The Physics of Nonlinearity and Structural Holes
+
+In 1968, sociologist Robert K. Merton documented one of the harshest laws governing human institutions: cumulative advantage, better known as the Matthew Effect. Credibility, capital, and visibility flow disproportionately to those who already hold them.
+
+Most people discover that the world is deeply unfair and become cynical. That is a strategic mistake. Nonlinearity is the exact reason an outsider has a chance at all. If life were strictly linear and fair, someone starting ten miles behind the starting line could never close the distance. Because advantage compounds exponentially, you do not need a level playing field. You only need to break escape velocity once.
+
+Look at how the chain actually fires: immigration to community college, community college to state policy, state policy to the Cooke Scholarship, the Cooke Scholarship to UW Computer Science, UW to technical rooms and startups. None of those leaps were inevitable, and none were independent. Skills compounded into projects; projects compounded into credibility; credibility collapsed the friction of every door that came after.
+
+The fastest way to trigger that compounding without inherited status is what sociologist Ronald Burt called structural holes: the empty gaps between communities that rarely talk to one another. Specialists fight exhausting, zero-sum wars inside a single crowded box where everyone shares the same training and blind spots. Someone who has moved across immigrant survival, community college administration, state legislative policy, and systems engineering sees seams and failures that insiders trapped inside one corridor cannot even register. Real leverage rarely comes from being the five-hundredth person who knows everyone in the same room. It comes from standing at the bridge between worlds that do not yet realize they need each other.
+
+---
+
+## IV. The Last Trap: Mistaking Access for Power
+
+There is one final trap waiting at the top of the climb, and almost nobody who starts from zero sees it coming. The exact instinct that saves you at the bottom will quietly cage you once you arrive.
+
+Organizational theorist James March described this tension as exploration versus exploitation. When you have nothing, pure exploration is rational. Every cold email, every unfamiliar room, every competitive application, every high-variance bet carries massive asymmetric upside and almost zero downside. So you become dangerously good at gaining access. You learn how to decode opaque institutions, earn elite validation, and walk into rooms you had no business entering two years earlier.
+
+Then the trap closes. You start confusing the accumulation of rooms with the creation of power. You keep widening the surface area, collecting contacts, chasing the next badge, and living in permanent exploration mode because it feels like momentum. Meanwhile, building one undeniable thing that alters reality is slower, lonelier, and offers no applause while it is half-finished.
+
+Scholarships, universities, and networks are not the destination. They are raw leverage. The real inflection point arrives when you stop optimizing to get invited into someone else's institution and commit fully to creating something you own, something that asks nobody for permission and generates gravity of its own.
+
+Starting from nothing teaches you how to force locked doors open. The harder discipline is realizing you were never meant to spend your life knocking.
