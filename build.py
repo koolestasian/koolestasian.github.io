@@ -430,6 +430,10 @@ def build(site, uploads=None):
     pages = {p["slug"]: p for p in site["pages"]}
     philosophy = pages.get("philosophy")
     standalone = philosophy and philosophy.get("standalone")
+    # Home's About section can be switched off once the About page carries the bio.
+    home_about = site.get("aboutOnHome", True)
+    if not isinstance(home_about, bool):
+        raise ValueError("aboutOnHome must be true or false.")
     posts = sorted((p for p in pages.values() if p["kind"] == "post"),
                    key=lambda post: post["published"], reverse=True)
     # Category name by ID, in the owner's order. Only categories a public post uses appear on the site.
@@ -523,8 +527,8 @@ def build(site, uploads=None):
     def page(slug, title, desc, content, item=None, schema=None):
         home = slug == "index"
         base = "" if home else "./"
-        about_link = "about.html" if "about" in pages else base + "#about"
-        nav = f'<a href="{about_link}">{shared["aboutNav"]}</a>'
+        about_link = "about.html" if "about" in pages else base + "#about" if home_about else ""
+        nav = f'<a href="{about_link}">{shared["aboutNav"]}</a>' if about_link else ""
         if posts or standalone:
             links = f'<a href="writing.html">{shared["writingNav"]}</a>' if posts else ""
             if standalone:
@@ -641,6 +645,9 @@ def build(site, uploads=None):
     {thumb}
   </a>
 </div>""")
+            if (p.get("note") or p.get("noteLabel")) and not home_about:
+                raise ValueError(f"{p['title']} has a note for the About section on Home, which is hidden. "
+                                 "Show the section again or clear the note.")
             if p.get("note"):
                 notes.append(f'<p>{inline(p["note"], refs, p["title"])}</p>')
             if p.get("noteLabel"):
@@ -753,8 +760,9 @@ def build(site, uploads=None):
         person["image"] = origin + "assets/" + site["portrait"]
     page("index", seo["title"] or site["name"] + " — " + site["tagline"], seo["description"] or site["description"],
          render("index.html", displayName=re.sub(r"(\([^()]+\))", r"<span>\1</span>", shared["name"]),
-                clock=clock if site["timezone"] else "", portrait=portrait, about=about,
-                notes="\n".join(notes), cards="\n".join(cards), news=news, intro=intro,
+                clock=clock if site["timezone"] else "", cards="\n".join(cards), news=news, intro=intro,
+                aboutSection=render("home-about.html", portrait=portrait, about=about,
+                                    notes="\n".join(notes)).rstrip() if home_about else "",
                 primary=f'<a class="primary" href="{target}">{primary}</a>'),
          None, {"@type": "ProfilePage", "mainEntity": person})
     files.update(discovery(site, seo, origin, listing, refs, posts, bodies))

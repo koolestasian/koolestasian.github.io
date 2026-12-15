@@ -122,7 +122,8 @@ async function livePreview() {
 function pages() {
   const select = $('#page');
   select.replaceChildren();
-  const options = [['Home','/'],['Work','/#work'],['About','/#about'],['Contact','/#contact']];
+  const options = [['Home','/'],['Work','/#work'],['About','/#about'],['Contact','/#contact']]
+    .filter(([,url]) => url !== '/#about' || site.aboutOnHome !== false);
   for (const p of entries()) {
     if (p.direct) continue;
     if (p.kind === 'post' && !options.some(([,url]) => url === '/writing.html'))
@@ -791,8 +792,22 @@ function profile() {
   field(site,'timezone','Clock time zone',0,'Leave blank to hide the clock.');
   panel.append(el('small','The introduction and the homepage lead are in Home.'));
   panel.append(el('h3','About on Home'));
-  field(site,'about','Short bio',8,'Blank lines separate paragraphs. Add a longer story in Pages.');
-  photo(site,'portrait','portraitAlt','About portrait');
+  check(panel,'Show the About section on Home',site.aboutOnHome !== false,v=>{
+    if (v) delete site.aboutOnHome; else site.aboutOnHome = false;
+    pages();
+    $('#page').value = previewPath;
+    if (!$('#page').value) $('#page').value = previewPath = '/';
+    draw();
+  });
+  if (site.aboutOnHome === false) {
+    const page = site.pages.some(p=>p.kind==='about');
+    panel.append(el('small',page ? 'Hidden. About in the menu opens your About page.'
+      : 'Hidden. About leaves the menu until you include an About page in Pages.'));
+  }
+  field(site,'about','Short bio',8,site.aboutOnHome === false
+    ? 'Still used in llms.txt and as the starting text for a new About page.'
+    : 'Blank lines separate paragraphs. Add a longer story in Pages.');
+  if (site.aboutOnHome !== false) photo(site,'portrait','portraitAlt','About portrait');
   panel.append(el('h3','Contact'));
   field(site,'contact','Invitation',3,'Optional. Leave it empty to show only your email and profiles.');
   field(site,'email','Public UW email',0,'Only this address is approved for the portfolio.').readOnly = true;
@@ -972,7 +987,7 @@ function edit(item) {
   editing = item;
   seen = {path:'', y:0};
   if (privateItem(item) || dirty) {
-    previewPath = item.slug ? pagePath(item) : item.kind === 'post' ? '/' : isPage(item) ? '/#about' : '/#work';
+    previewPath = item.slug ? pagePath(item) : item.kind === 'post' ? '/' : isPage(item) && site.aboutOnHome !== false ? '/#about' : isPage(item) ? '/' : '/#work';
     $('#page').value = previewPath;
     schedulePreview(0);
   } else showPage(item.slug ? pagePath(item) : '/');
@@ -1049,9 +1064,12 @@ function pageList() {
   }
   const names = [site.labels.work];
   if (site.pages.some(p=>p.kind==='post')) names.push(site.labels.writingNav);
-  names.push(site.labels.aboutNav,site.labels.contactNav);
+  const aboutPage = site.pages.some(p=>p.kind==='about'), homeAbout = site.aboutOnHome !== false;
+  if (aboutPage || homeAbout) names.push(site.labels.aboutNav);
+  names.push(site.labels.contactNav);
   panel.append(el('h3','Navigation on next save'),el('p',names.join(' · ')),
-    el('p','About points to '+(site.pages.some(p=>p.kind==='about') ? '/about.html' : '/#about')+'. A first public post adds Writing.'));
+    el('p',(aboutPage || homeAbout ? 'About points to '+(aboutPage ? '/about.html' : '/#about')+'. '
+      : 'About is hidden on Home, so it leaves the menu until the About page is included. ')+'A first public post adds Writing.'));
 }
 function writing() {
   panel.append(row(el('h2','Writing'),button('+ New post',()=>add('post'),'solid')),
@@ -1243,10 +1261,13 @@ function itemForm() {
         field(group,id,caption,value.length>60 || value.includes('\n') ? 4 : 0,'',copy);
       }
     }
-    const details = disclosure('Mention in About');
-    field(p,'note','Closing paragraph',4,'Use {title} for the project name. Hides with this project.',details);
-    field(p,'noteLabel','Link from About',0,'Leave blank to skip the link.',details);
-    if (!p.direct) populate.push(sectionField(p,'anchor','Linked section',details));
+    // Notes render only in Home's About section, so they stay out of the way while it is hidden.
+    if (site.aboutOnHome !== false || p.note || p.noteLabel) {
+      const details = disclosure('Mention in About');
+      field(p,'note','Closing paragraph',4,'Use {title} for the project name. Hides with this project.',details);
+      field(p,'noteLabel','Link from About',0,'Leave blank to skip the link.',details);
+      if (!p.direct) populate.push(sectionField(p,'anchor','Linked section',details));
+    }
   } else {
     const related = disclosure('Related projects');
     for (const project of site.projects) {
