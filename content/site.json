@@ -231,6 +231,20 @@
   },
   "pages": [
     {
+      "title": "The Funhouse Mirror Problem",
+      "slug": "writing-the-funhouse-mirror-problem",
+      "summary": "To make AI digital twins actually predict human behavior, you have to stop prompting them and delete the LLM from half the stack.",
+      "cover": "",
+      "alt": "",
+      "published": "2026-12-15",
+      "updated": "",
+      "kind": "post",
+      "related": [],
+      "category": "buid",
+      "card": "091e988bfd77766e2683.card.jpg",
+      "cardKey": "e16f35e5d6a0e1c0"
+    },
+    {
       "title": "Escape velocity from zero",
       "slug": "writing-escape-velocity-from-zero",
       "summary": "If life were strictly linear and fair, someone starting ten miles behind the starting line could never close the distance.",

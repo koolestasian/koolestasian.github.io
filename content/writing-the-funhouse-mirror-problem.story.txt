@@ -1,0 +1,248 @@
+A few weeks ago, I started researching behavioral digital twins: AI stand-ins meant to predict what real people will buy, click, vote for, or show up to before you ever ship a product or change a price. On paper, the pitch feels inevitable. Companies burn months and six-figure budgets on slow focus groups and surveys. Spin up a few thousand simulated personas on a frontier model, run the experiment in an afternoon, and wait for scaling laws to handle whatever fidelity gap remains.
+
+Then I actually read the 2025–2026 empirical record.
+
+Over $5.8B in disclosed valuations and acquisitions has poured into horizontal synthetic-research platforms across just four companies—Simile, Listen Labs (reportedly acquired by Salesforce for $2.0B), Aaru, and Outset. Yet when independent researchers tested prompted digital twins against real human behavior, the results did not look like a rough early version of a working technology. They looked like a structural failure.
+
+The problem is not that today's models need better system prompts or longer interview transcripts. The problem is a category error: treating a language model as a substitute research participant rather than what it actually is—a systematically biased, high-dimensional behavioral feature generator.
+
+---
+
+## I. Talking Like a Human Is Not Acting Like One
+
+In September 2026, 23 researchers led by Columbia published a peer-reviewed mega-study in *Science Advances* titled *Digital Twins Are Funhouse Mirrors* (Peng, Brucks, Gui, Toubia et al.). They evaluated over 2,000 real people across 19 pre-registered experiments and 164 outcomes. Even when given rich individual profiles, digital twins compressed human variance on **93.9%** of outcomes (154 of 164). Individual-level predictions correlated with the real humans they modeled at an average of just $r = 0.20$.
+
+The most damning number in the paper is simple distance: full-persona twins stayed closer to an empty, unprompted base LLM ($\text{MAD} = 0.175$) than to the actual people they were supposed to represent ($\text{MAD} = 0.252$).
+
+They also exhibited what the authors call the *predictability paradox*. Out-of-sample $R^2$ for predicting a twin's attitude from its profile hit **0.75**, whereas real humans only predicted themselves at $R^2 = 0.54$ on retests. A twin that never contradicts itself is not more accurate—it is less human. Real people are noisy, distracted, tired, and context-dependent. Prompted personas are clean caricatures.
+
+That pattern repeats everywhere you look when independent auditors check the numbers:
+
+| Independent Audit | Setup | Core Failure Mode | Hard Result |
+| :--- | :--- | :--- | :--- |
+| **Columbia / *Science Advances*** (Sept 2026) | 2,000+ humans, 19 experiments, 164 outcomes | Variance collapse & stereotyping | Under-dispersed on **93.9%** of outcomes; individual $r = 0.20$; closer to empty LLM than real person |
+| **Pew Research Center** (Sept 2026) | Up to 6,700 panelists, 291 questions | Tail erasure & overconfidence | **12.4 percentage points** average error; **47%** of questions erased a real option to 0%; "not sure" dropped from 16% to 4% |
+| **Stanford / Park et al. v4** (Nov 2026) | 1,052 adults, 2-hour interviews + fine-tuning | Stated vs. revealed action gap | Closed 53.5%–69.3% of survey gaps, but closed **0%** of hyper-rationality in real-stakes money games ($\text{MAE } 0.29$ vs. $0.27$ demographics) |
+| **Gui & Toubia** (arXiv:2312.15524) | 40 retail categories, price changes | Flat price elasticity | Roughly equal purchase odds for a 12-pack of Coke at $2 and $4 (elasticity **0.15** vs. **1.8–3.0** in real retail) |
+| **Nielsen Norman Group** (Oct 2026) | 604 humans vs. 120 synthetic users | Jargon convergence | **93%** of synthetic product managers used UX jargon vs. **44%** of real ones |
+
+Look closely at the Pew numbers. On sleep habits, synthetic respondents predicted that **0%** of Americans sleep four hours or less—or ten hours or more—against **7%** in reality. Across nearly half of all questions, at least one real human option vanished completely. In real businesses, you rarely die from missing the population mean by two points. You die from missing the 8% tail that churns, revolts, or refuses to pay.
+
+And look at Stanford's money games. Giving a twin a two-hour voice interview transcript—and even fine-tuning a 27B model on other participants' self-reports—improved how well it echoed survey opinions. The moment real money went on the table, those interviews did nothing. Combined interview-and-survey twins scored slightly *worse* than bare demographics.
+
+> Survey accuracy does not transfer to revealed action under friction.
+
+---
+
+## II. Why Scaling Will Not Save You
+
+The default reflex in AI right now is to wave away empirical flaws as temporary checkpoint limitations. Wait two quarters, add reasoning tokens, let the base model get smarter.
+
+For human simulation, that premise is broken.
+
+In **SimBench** (Hu et al., ICLR 2026), researchers benchmarked 45 models ranging from 0.5B to 405B parameters across 20 datasets and 6,343 test cases. Two findings should kill the "just scale it" thesis on sight. First, scaling inference-time reasoning compute produced **zero** improvement in simulation fidelity. Second, switching from a base model to an instruction-tuned chat model had a near-perfect negative linear correlation ($r = -0.942$) with human response entropy.
+
+Think about why. Post-training (RLHF and instruction tuning) exists to make a model polite, helpful, internally consistent, and aligned with consensus. Human populations are none of those things. The exact optimization pressure that makes frontier chat models great assistants actively crushes pluralistic human distributions.
+
+Even if frontier prompting worked, the unit economics collapse the moment you move from a one-off slide deck to real optimization. Pricing sweeps, policy testing, or multi-step simulations require scoring hundreds of thousands to millions of agent decisions per cycle. Modeled compute costs (using December 2026 API and H100 SGLang serving rates) expose a **42,800x** spread across architectures:
+
+| Simulation Architecture (1,000,000 Decisions, *Modeled*) | Tokens (In / Out) | Cost / 1M Decisions | Wall Time | Verdict |
+| :--- | :--- | :--- | :--- | :--- |
+| Prompted Claude Opus 4.6 (Live API) | 1,500 / 150 | **$11,250.00** | ~10.0 hrs | Dead on arrival for iterative search |
+| Prompted GPT-5.1 (Live API) | 1,500 / 150 | **$3,375.00** | ~3.3 hrs | Expensive + severe extreme-response drift |
+| Prompted Budget API (GPT-5 nano) | 1,500 / 150 | **$135.00** | ~41 min | Viable for small batch tests |
+| Self-Hosted Qwen3-8B-Base FP8 (H100, prefill-opt) | 400 / 10 | **$7.38** | ~2.7 hrs | Viable for raw action-logit scoring |
+| **Hybrid Deterministic State + Qwen3-8B GAI (5% routing)** | 300 / 5 (on 5%) | **$0.263** | ~6 min | **~42,800x cheaper than frontier prompting** |
+| Classical ML Floor (LightGBM / MNL on 8-vCPU) | 0 / 0 | **$0.0019** | ~20 sec | Mandatory baseline every LLM arm must beat |
+
+<figure>
+  <svg viewBox="0 0 760 315" style="width:100%;height:auto;display:block;" role="img" aria-label="Modeled compute cost per 1 million simulated decisions on a logarithmic scale">
+    <style>
+      .c-title { font: 600 14px ui-sans-serif, system-ui, sans-serif; fill: currentColor; }
+      .c-sub   { font: 400 11.5px ui-sans-serif, system-ui, sans-serif; fill: currentColor; opacity: 0.6; }
+      .c-lbl   { font: 500 12px ui-sans-serif, system-ui, sans-serif; fill: currentColor; }
+      .c-val   { font: 600 11.5px ui-monospace, SFMono-Regular, Menlo, monospace; }
+      .c-axis  { font: 400 10.5px ui-monospace, SFMono-Regular, Menlo, monospace; fill: currentColor; opacity: 0.6; }
+    </style>
+    <text x="16" y="24" class="c-title">The 42,800x Cost Cliff Across Simulation Architectures</text>
+    <text x="16" y="42" class="c-sub">Modeled compute cost per 1,000,000 simulated decisions (USD, log₁₀ scale)</text>
+    <line x1="250" y1="60" x2="250" y2="282" stroke="currentColor" stroke-opacity="0.32" />
+    <line x1="350" y1="60" x2="350" y2="282" stroke="currentColor" stroke-opacity="0.14" stroke-dasharray="3,3" />
+    <line x1="450" y1="60" x2="450" y2="282" stroke="currentColor" stroke-opacity="0.14" stroke-dasharray="3,3" />
+    <line x1="550" y1="60" x2="550" y2="282" stroke="currentColor" stroke-opacity="0.14" stroke-dasharray="3,3" />
+    <line x1="650" y1="60" x2="650" y2="282" stroke="currentColor" stroke-opacity="0.14" stroke-dasharray="3,3" />
+    <text x="238" y="82" text-anchor="end" class="c-lbl">Claude Opus 4.6 (Live API)</text>
+    <rect x="250" y="67" width="353" height="20" rx="2" fill="currentColor" fill-opacity="0.32" />
+    <text x="611" y="81" class="c-val" fill="currentColor">$11,250</text>
+    <text x="238" y="114" text-anchor="end" class="c-lbl">GPT-5.1 (Live API)</text>
+    <rect x="250" y="99" width="326" height="20" rx="2" fill="currentColor" fill-opacity="0.32" />
+    <text x="584" y="113" class="c-val" fill="currentColor">$3,375</text>
+    <text x="238" y="146" text-anchor="end" class="c-lbl">Budget API (GPT-5 nano)</text>
+    <rect x="250" y="131" width="257" height="20" rx="2" fill="currentColor" fill-opacity="0.32" />
+    <text x="515" y="145" class="c-val" fill="currentColor">$135</text>
+    <text x="238" y="178" text-anchor="end" class="c-lbl">Self-Hosted Qwen3-8B (H100)</text>
+    <rect x="250" y="163" width="214" height="20" rx="2" fill="#0891b2" />
+    <text x="472" y="177" class="c-val" fill="#06b6d4">$19.33</text>
+    <text x="238" y="210" text-anchor="end" class="c-lbl">Self-Hosted Qwen3-8B (Prefill-Opt)</text>
+    <rect x="250" y="195" width="193" height="20" rx="2" fill="#0891b2" />
+    <text x="451" y="209" class="c-val" fill="#06b6d4">$7.38</text>
+    <rect x="12" y="222" width="736" height="30" rx="3" fill="#3b82f6" fill-opacity="0.12" />
+    <text x="238" y="242" text-anchor="end" class="c-lbl" font-weight="700">Hybrid State + 5% Qwen3-8B GAI</text>
+    <rect x="250" y="227" width="121" height="20" rx="2" fill="#3b82f6" />
+    <text x="379" y="241" class="c-val" fill="#3b82f6">$0.263 (42,800x cheaper)</text>
+    <text x="238" y="274" text-anchor="end" class="c-lbl">Classical ML / LightGBM Floor</text>
+    <rect x="250" y="259" width="14" height="20" rx="2" fill="currentColor" fill-opacity="0.45" />
+    <text x="272" y="273" class="c-val" fill="currentColor" opacity="0.7">$0.0019</text>
+    <line x1="250" y1="282" x2="660" y2="282" stroke="currentColor" stroke-opacity="0.32" />
+    <text x="250" y="300" text-anchor="middle" class="c-axis">$0.001</text>
+    <text x="350" y="300" text-anchor="middle" class="c-axis">$0.10</text>
+    <text x="450" y="300" text-anchor="middle" class="c-axis">$10</text>
+    <text x="550" y="300" text-anchor="middle" class="c-axis">$1K</text>
+    <text x="650" y="300" text-anchor="middle" class="c-axis">$100K</text>
+  </svg>
+  <figcaption>Modeled estimates using December 2026 API and H100 SGLang serving rates. The classical ML row sets the mandatory cost and accuracy floor.</figcaption>
+</figure>
+
+If your simulation engine costs $11,250 per sweep and still misses real behavior by 12 points, you did not build decision infrastructure. You built an expensive random number generator with good grammar.
+
+---
+
+## III. Delete the LLM From Half the Stack
+
+Once you stop trying to roleplay miniature humans inside a chat window, the engineering problem clears up immediately. You invert the stack into three strict layers.
+
+![Describe the image](assets/posts/writing-the-funhouse-mirror-problem/a49451abd10af8e985fc.png "")
+
+**Layer 1: Plain code for physics, constraints, and state.**
+Delete the language model from arithmetic, budgets, inventory, calendar collisions, and hard rules. Real humans are not static biographies; they are stateful processes. The same student who shows up to a club event in Week 2 stays home in Week 8 because of midterms, rain, and three late nights in a row. Keeping explicit state transitions in ordinary deterministic code prevents impossible actions, eliminates wasted tokens, and mirrors how actual high-scale behavioral systems work in production. (Look at Hinge's recommendation stack under the hood: hard filters and queue congestion caps live in deterministic code, not inside a giant generative model.)
+
+**Layer 2: Small, action-masked base models—not theatrical roleplay.**
+Stop asking RLHF'd chat models to write first-person paragraphs explaining why "Sarah, 34, from Ohio" would buy oat milk. Those monologues drift straight into hyper-rational System-2 excuses. Instead, start from a compact **base** (non-instruct) model like Qwen3-8B-Base, following **Centauri** (COLM 2026), where 0.6B–8B base models trained with cross-entropy loss masked strictly to observed action tokens matched 70B models in-distribution. Extract exact next-token log probabilities over complete `(history, full_choice_set, realized_action)` tuples. Keep personal data in runtime context rather than baked into weights so records stay cleanly updatable and erasable.
+
+**Layer 3: Closed-loop semiparametric calibration against live reality.**
+Even a well-trained behavioral prior carries systematic bias. The mistake is trying to prompt that bias away.
+
+Amazon's **Agentic Economic Modeling** experiment (Zhang et al., arXiv:2510.25743) proved this cleanly on a real delivery-option experiment where the human ground-truth treatment effect on same-day delivery share was **-60 ± 8 basis points**. Uncalibrated LLM agents overshot by nearly 6x (**-350 bps**). Asking the LLM to correct its own bias via prompting flipped the answer to the **wrong sign** (**+4 bps**). Calibrating on early Week-1 time slices stalled at **-41 bps**. Only a **region-wise mixture calibration** anchored to 10% real human data recovered ground truth (**-65 ± 10 bps**).
+
+<figure>
+  <svg viewBox="0 0 760 325" style="width:100%;height:auto;display:block;" role="img" aria-label="Amazon AEM Experiment treatment effect comparison">
+    <style>
+      .t-title { font: 600 14px ui-sans-serif, system-ui, sans-serif; fill: currentColor; }
+      .t-sub   { font: 400 11.5px ui-sans-serif, system-ui, sans-serif; fill: currentColor; opacity: 0.6; }
+      .t-lbl   { font: 500 12px ui-sans-serif, system-ui, sans-serif; fill: currentColor; }
+      .t-val   { font: 600 11.5px ui-monospace, SFMono-Regular, Menlo, monospace; }
+      .t-axis  { font: 400 10.5px ui-monospace, SFMono-Regular, Menlo, monospace; fill: currentColor; opacity: 0.6; }
+    </style>
+    <text x="16" y="24" class="t-title">Why Prompting Fails and Mixture Calibration Recovers Reality</text>
+    <text x="16" y="42" class="t-sub">Amazon AEM delivery-option experiment: treatment effect on same-day delivery share (basis points)</text>
+    <rect x="527" y="64" width="16" height="232" fill="currentColor" fill-opacity="0.1" />
+    <text x="535" y="58" text-anchor="middle" class="t-axis">Truth (-60 ± 8)</text>
+    <line x1="295" y1="64" x2="295" y2="296" stroke="currentColor" stroke-opacity="0.14" stroke-dasharray="3,3" />
+    <line x1="395" y1="64" x2="395" y2="296" stroke="currentColor" stroke-opacity="0.14" stroke-dasharray="3,3" />
+    <line x1="495" y1="64" x2="495" y2="296" stroke="currentColor" stroke-opacity="0.14" stroke-dasharray="3,3" />
+    <line x1="595" y1="64" x2="595" y2="296" stroke="currentColor" stroke-opacity="0.38" stroke-width="1.2" />
+    <text x="205" y="88" text-anchor="end" class="t-lbl">Raw LLM (No Calibration)</text>
+    <rect x="245" y="72" width="350" height="24" rx="2" fill="#dc2626" />
+    <text x="255" y="88" class="t-val" fill="#ffffff">-350 bps (5.8x overshoot)</text>
+    <text x="205" y="128" text-anchor="end" class="t-lbl">Prompted Bias Correction</text>
+    <rect x="595" y="112" width="5" height="24" rx="1.5" fill="#ef4444" />
+    <text x="608" y="128" class="t-val" fill="#ef4444">+4 bps (wrong sign)</text>
+    <text x="205" y="168" text-anchor="end" class="t-lbl">Week-1 Human Only</text>
+    <rect x="558" y="152" width="37" height="24" rx="2" fill="#f59e0b" fill-opacity="0.78" />
+    <text x="550" y="168" text-anchor="end" class="t-val" fill="#f59e0b">-37 bps</text>
+    <text x="205" y="208" text-anchor="end" class="t-lbl">AEM Mixture (Time-Wise)</text>
+    <rect x="554" y="192" width="41" height="24" rx="2" fill="#f59e0b" />
+    <text x="546" y="208" text-anchor="end" class="t-val" fill="#f59e0b">-41 bps (stalled)</text>
+    <text x="205" y="248" text-anchor="end" class="t-lbl" font-weight="700">AEM Mixture (Region-Wise 10%)</text>
+    <rect x="530" y="232" width="65" height="24" rx="2" fill="#3b82f6" />
+    <line x1="520" y1="244" x2="540" y2="244" stroke="currentColor" stroke-width="1.5" />
+    <line x1="520" y1="239" x2="520" y2="249" stroke="currentColor" stroke-width="1.5" />
+    <line x1="540" y1="239" x2="540" y2="249" stroke="currentColor" stroke-width="1.5" />
+    <text x="512" y="248" text-anchor="end" class="t-val" fill="#3b82f6">-65 ± 10 bps</text>
+    <text x="205" y="288" text-anchor="end" class="t-lbl" font-weight="700">Human Ground Truth</text>
+    <rect x="535" y="272" width="60" height="24" rx="2" fill="currentColor" fill-opacity="0.85" />
+    <line x1="527" y1="284" x2="543" y2="284" stroke="#9ca3af" stroke-width="1.5" />
+    <line x1="527" y1="279" x2="527" y2="289" stroke="#9ca3af" stroke-width="1.5" />
+    <line x1="543" y1="279" x2="543" y2="289" stroke="#9ca3af" stroke-width="1.5" />
+    <text x="519" y="288" text-anchor="end" class="t-val" fill="currentColor">-60 ± 8 bps</text>
+    <line x1="215" y1="296" x2="715" y2="296" stroke="currentColor" stroke-opacity="0.32" />
+    <text x="295" y="314" text-anchor="middle" class="t-axis">-300</text>
+    <text x="395" y="314" text-anchor="middle" class="t-axis">-200</text>
+    <text x="495" y="314" text-anchor="middle" class="t-axis">-100</text>
+    <text x="595" y="314" text-anchor="middle" class="t-axis">0</text>
+    <text x="695" y="314" text-anchor="middle" class="t-axis">+100</text>
+  </svg>
+  <figcaption>Source: Amazon Agentic Economic Modeling (Zhang et al., arXiv:2510.25743). Shaded band marks full human experiment ground truth (-60 ± 8 bps).</figcaption>
+</figure>
+
+Mathematically, the cleanest framework for Layer 3 is **Generative Augmented Inference (GAI)** (Lu et al., ICML 2026). Rather than replacing human data with synthetic guesses, GAI treats the behavioral model's predicted probabilities and features as auxiliary covariates inside a cross-fitted, Neyman-orthogonal estimator anchored to live real-world outcomes. You get two things standalone twins never provide: valid **95% confidence intervals** that widen honestly when evidence is thin, and a continuous stream of fresh real-world telemetry that blocks **Model Autophagy Disorder** (where models degrade as they feed on their own synthetic outputs) and simulator collapse.
+
+---
+
+## IV. Building a Scoreboard That Cannot Lie
+
+The hardest part of working in behavioral simulation is not writing the inference pipeline. It is resisting the temptation to grade your own homework.
+
+Almost every splashy synthetic-research demo commits the same sins: testing on historical datasets the model already saw during pretraining, evaluating synthetic averages without individual-level checks, or comparing an AI agent against nothing instead of a boring $0.002 gradient-boosted baseline.
+
+If you want to know whether a behavioral twin actually works, you need a falsification harness that treats your own hypothesis like a hostile witness:
+
+1. **Pre-registered forecast logs.** Hash your rules, parameters, and predictions with SHA-256 *before* the real-world event happens. If you tweak a prompt after seeing the outcome, the hash breaks.
+2. **Boring classical floors.** Every twin arm runs head-to-head against a no-change heuristic, regularized logistic regression, and LightGBM. If boring tabular stats beat your neural twin on Brier score or MAE, kill the LLM layer.
+3. **The Profile Shuffle Check.** This is the single most honest lie detector in individual-level modeling. Randomly permute Person A's history onto Person B's ID and re-score held-out predictions. Define the individuation gain as:
+
+$$\Delta_{\text{indiv}} = \mathbb{E}_{\pi}\!\left[\frac{1}{n}\sum_{i=1}^{n}\left(\hat{p}_{\pi(i)} - y_i\right)^2\right] - \frac{1}{n}\sum_{i=1}^{n}\left(\hat{p}_i - y_i\right)^2$$
+
+If swapping people's histories does not measurably worsen Brier score ($\Delta_{\text{indiv}} \le 0$), your "digital twin" is not modeling individuals at all—it is just predicting a generic human in that situation.
+
+Here is the minimal core of that harness—twenty-something lines of Python that catch more fake demos than a dozen benchmark blog posts:
+
+```python
+import hashlib
+import json
+import numpy as np
+from datetime import datetime, timezone
+
+def freeze_forecast_log(rules: dict, predictions: dict) -> dict:
+    """Cryptographically commit rules + forecasts before outcomes exist."""
+    payload = {
+        "frozen_at_utc": datetime.now(timezone.utc).isoformat(),
+        "rules": rules,
+        "predictions": predictions,
+    }
+    canonical = json.dumps(payload, sort_keys=True, separators=(",", ":")).encode()
+    return {
+        "sha256": hashlib.sha256(canonical).hexdigest(),
+        "payload": payload,
+    }
+
+def profile_shuffle_check(
+    y_true: np.ndarray,
+    p_matched: np.ndarray,
+    p_shuffled_runs: list[np.ndarray],
+) -> dict:
+    """
+    Individual-level lie detector.
+    If swapping Person A's profile onto Person B doesn't hurt Brier score,
+    the twin isn't modeling individuals—it's predicting a generic stereotype.
+    """
+    brier_matched = float(np.mean((p_matched - y_true) ** 2))
+    shuffled_briers = [float(np.mean((p - y_true) ** 2)) for p in p_shuffled_runs]
+    brier_shuffled = float(np.mean(shuffled_briers))
+    delta = brier_shuffled - brier_matched  # Positive => real individual signal
+    p_value = float(np.mean([b <= brier_matched for b in shuffled_briers]))
+
+    return {
+        "brier_matched": round(brier_matched, 4),
+        "brier_shuffled_mean": round(brier_shuffled, 4),
+        "individuation_gain": round(delta, 4),
+        "permutation_p_value": round(p_value, 4),
+        "verdict": "PASS" if (delta > 0.01 and p_value < 0.05) else "FAIL_GENERIC_STEREOTYPE",
+    }
+```
+
+Real people flake when it rains. They hesitate at checkout when a $2 item jumps to $2.40. They act completely differently during midterm week than on a sunny Saturday. An AI agent that writes an articulate paragraph about its feelings while missing all three is not a digital twin—it is theater.
+
+The way out is not better roleplay. It is putting hard constraints back in plain code, extracting raw behavioral signals from compact base models, anchoring every prediction to real-world telemetry with honest error bars, and letting a frozen scoreboard decide what survives.
+
+Either the model beats boring math on reality, or you cut it.
