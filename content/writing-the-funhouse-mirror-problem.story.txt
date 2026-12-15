@@ -1,5 +1,7 @@
 Behavioral digital twins are AI stand-ins meant to predict what real people will buy, click, vote for, or show up to before you ever ship a product or change a price. On paper, the pitch feels inevitable. Companies burn months and six-figure budgets on slow focus groups and surveys. Spin up a few thousand simulated personas on a frontier model, run the experiment in an afternoon, and wait for scaling laws to handle whatever fidelity gap remains.
 
+![Describe the image](assets/posts/writing-the-funhouse-mirror-problem/6f13c84c865a580578c1.png "")
+
 Then I actually read the 2025–2026 empirical record.
 
 Over $5.8B in disclosed valuations and acquisitions has poured into horizontal synthetic-research platforms across just four companies—**Simile**, **Listen Labs** (reportedly acquired by Salesforce for $2.0B), **Aaru**, and **Outset**. Yet when independent researchers tested prompted digital twins against real human behavior, the results looked like a structural failure.
@@ -43,6 +45,8 @@ For human simulation, that premise is broken.
 In **SimBench** (Hu et al., ICLR 2026), researchers benchmarked 45 models ranging from 0.5B to 405B parameters across 20 datasets and 6,343 test cases. Two findings should kill the "just scale it" thesis on sight. First, scaling inference-time reasoning compute produced **zero** improvement in simulation fidelity. Second, switching from a base model to an instruction-tuned chat model had a near-perfect negative linear correlation ($r = -0.942$) with human response entropy.
 
 Think about why. Post-training (RLHF and instruction tuning) exists to make a model polite, helpful, internally consistent, and aligned with consensus. Human populations are none of those things. The exact optimization pressure that makes frontier chat models great assistants actively crushes pluralistic human distributions.
+
+![Describe the image](assets/posts/writing-the-funhouse-mirror-problem/ae4bdf9b38096a984514.png "")
 
 Even if frontier prompting worked, the unit economics collapse the moment you move from a one-off slide deck to real optimization. Pricing sweeps, policy testing, or multi-step simulations require scoring hundreds of thousands to millions of agent decisions per cycle. Modeled compute costs (using December 2026 API and H100 SGLang serving rates) expose a **42,800x** spread across architectures:
 
