@@ -231,6 +231,20 @@
   },
   "pages": [
     {
+      "title": "I Treated My Own Hinge Profile Like a Social Experiment",
+      "slug": "writing-i-treated-my-own-hinge-profile-like-a-social-experiment",
+      "summary": "Why Hinge buries free users behind a 7-day priority wall and how I gamed my way out on $0",
+      "cover": "",
+      "alt": "",
+      "published": "2026-12-15",
+      "updated": "",
+      "kind": "post",
+      "related": [],
+      "category": "buid",
+      "card": "499d9b013365de04f4a4.card.jpg",
+      "cardKey": "d96c432a5443b2a1"
+    },
+    {
       "title": "The Funhouse Mirror Problem",
       "slug": "writing-the-funhouse-mirror-problem",
       "summary": "To make AI digital twins actually predict human behavior, you have to stop prompting them and delete the LLM from half the stack.",
