@@ -17,7 +17,7 @@
     {
       "slug": "teamsim",
       "title": "teamsim",
-      "summary": "I simulate a team to test whether a bot shares private messages with the wrong people.",
+      "summary": "Local synthetic workspace with simulated teammates for evaluating collaborative AI products.",
       "link": "",
       "linkLabel": "",
       "action": "Why it passed",
@@ -81,13 +81,13 @@
       "repo": "https://github.com/koolestasian/teamsim",
       "readme": "d70053583170a960072337d7136a73a10113aca2",
       "seoDescription": "teamsim is a simulated team workspace by Khanh (Kevin) Pham that tests whether a chat bot shares private messages with the wrong people. Changing “9” to “nine” got a leaked budget past both of its leak checks.",
-      "card": "1be6fa1689c1772c15cc.card.jpg",
-      "cardKey": "bfcc9e06ab4381fe"
+      "card": "f306ff1c8ded1db79194.card.jpg",
+      "cardKey": "dcf50221e3c11130"
     },
     {
       "slug": "harness",
       "title": "Harness",
-      "summary": "A desktop app for handing a coding project from one AI agent to another.",
+      "summary": "Local-first workbench for orchestrating multiple AI coding agents as a single continuous project.",
       "link": "",
       "linkLabel": "",
       "action": "",
@@ -114,13 +114,13 @@
       "repo": "https://github.com/koolestasian/harness",
       "readme": "391ecb12b6dff7854745f6b9a8a95ae5c5b9c9f8",
       "seoDescription": "Harness is a desktop app by Khanh (Kevin) Pham for handing a coding project from one AI agent to another. In 12 handoff runs every process exited cleanly, yet three terminal replies were incomplete.",
-      "card": "7b2644c09409e4a31439.card.jpg",
-      "cardKey": "36c0842402f2e97a"
+      "card": "6cf772bc21895c2c406a.card.jpg",
+      "cardKey": "dd44b418d9c6a0c5"
     },
     {
       "slug": "casefile",
       "title": "Casefile",
-      "summary": "I led the technical work on a team matching stolen items to pawn records.",
+      "summary": "Rust verification engine, agent tooling and auditable case review.",
       "link": "",
       "linkLabel": "",
       "action": "",
@@ -152,14 +152,14 @@
       "repo": "https://github.com/koolestasian/casefile",
       "readme": "2809ca4a8d31a76975c4b2b70fceae8e0a0bc1b5",
       "seoDescription": "Casefile matches stolen-property reports to pawn records for human review. Khanh (Kevin) Pham led its architecture, optimization and evaluation for a case competition team; property matching went from 5.17 seconds to 95 milliseconds on 2,000 synthetic cases.",
-      "card": "381e1226e6c741a8e432.card.jpg",
-      "cardKey": "7add71bafc638e8c"
+      "card": "769221000ac6e25af7c1.card.jpg",
+      "cardKey": "9e5cb6446af39b1f"
     },
     {
       "slug": "medverify-fhir",
       "title": "MedVerify-FHIR",
       "direct": true,
-      "summary": "Checks Medicare coding rules and prior authorization requests.",
+      "summary": "Deterministic Rust + PyO3 policy verifier for Medicare coding rules and prior authorization requests.",
       "listed": true,
       "repo": "https://github.com/koolestasian/medverify-fhir",
       "readme": "52349110f63a07c2e20f6fa7988bebfb901b0282",
@@ -170,7 +170,7 @@
       "slug": "teamctx",
       "title": "teamctx",
       "direct": true,
-      "summary": "Turns Discord decisions into a searchable record. Each entry links back to the original message.",
+      "summary": "Read-only Discord MCP server, decision ledger, and Q&A bot in Rust giving coding agents persistent team context.",
       "listed": true,
       "repo": "https://github.com/koolestasian/discord-team-context",
       "readme": "b8269153eb63704d7b2e72dcc5b216815b469b05",
@@ -181,7 +181,7 @@
       "slug": "gtmagic",
       "title": "GTMagic",
       "direct": true,
-      "summary": "A hackathon team’s tool that tests marketing messages on synthetic customers. I helped build its backend pipeline.",
+      "summary": "GTM copilot that helps businesses identify target customers.",
       "seoDescription": "GTMagic is a hackathon team project that builds a synthetic audience from real customer quotes and has it choose blind between marketing messages. Khanh (Kevin) Pham helped implement its backend pipeline with the technical lead, connecting customer data, simulated audiences and message testing.",
       "listed": true,
       "repo": "https://github.com/nsbogert/GTMagic",
