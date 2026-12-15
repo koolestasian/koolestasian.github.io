@@ -4,7 +4,7 @@ Then I actually read the 2025–2026 empirical record.
 
 Over $5.8B in disclosed valuations and acquisitions has poured into horizontal synthetic-research platforms across just four companies—Simile, Listen Labs (reportedly acquired by Salesforce for $2.0B), Aaru, and Outset. Yet when independent researchers tested prompted digital twins against real human behavior, the results did not look like a rough early version of a working technology. They looked like a structural failure.
 
-The problem is not that today's models need better system prompts or longer interview transcripts. The problem is a category error: treating a language model as a substitute research participant rather than what it actually is—a systematically biased, high-dimensional behavioral feature generator.
+The problem is a category error: treating a language model as a substitute research participant rather than what it actually is—a systematically biased, high-dimensional behavioral feature generator.
 
 ---
 
