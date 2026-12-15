@@ -14,6 +14,7 @@ slugs = [p["slug"] for p in projects if not p.get("direct")]
 items = projects + site["pages"]
 listed = [p for p in projects if p.get("listed", True)]
 expected = build.build(site)
+ORIGIN = build.site_origin(site)
 dist = root / "dist"
 for path in dist.rglob("*"):
     assert not path.is_symlink(), path
@@ -51,7 +52,7 @@ for i, slug in enumerate(slugs):
         if slug != "teamsim":
             assert 'id="results"' in page
     assert f'href="mailto:{site["email"]}"' in page
-    assert f'rel="canonical" href="{build.ORIGIN}{slug}.html"' in page
+    assert f'rel="canonical" href="{ORIGIN}{slug}.html"' in page
     links = re.findall(r'class="next"><a href="(.*?)\.html"', page)
     assert links == ([slugs[(i+1) % len(slugs)]] if len(slugs)>1 else []), slug
 
@@ -117,7 +118,7 @@ for name, data in one.items():
         assert 'href="writing.html"' in nav(data.decode()), name
 first = one["writing-first.html"].decode()
 assert '<time datetime="2026-03-04">Mar 4, 2026</time>' in first and "Older post" not in first
-assert f'rel="canonical" href="{build.ORIGIN}writing-first.html"' in first
+assert f'rel="canonical" href="{ORIGIN}writing-first.html"' in first
 until = date(2026, 3, 4).toordinal() + build.RECENT_DAYS
 assert f'class="latest" hidden data-until="{until}"' in one["index.html"].decode()
 
