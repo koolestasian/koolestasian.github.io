@@ -8,7 +8,8 @@ Each project can have a story page with its evidence attached: a pinned source c
 
 - `build.py` is a static site generator written with the Python standard library. It renders `content/` through the templates in `src/`, validates every page, link and asset, and writes `dist/`.
 - `content/site.json` holds settings, profiles, pages and projects in display order. `content/<slug>.story.txt` holds the prose. `content/evidence.json` pins the linked repositories.
-- Day and night Seattle scenes, light and dark themes, and layouts that adapt down to phone width. No frameworks, trackers or third-party requests. DM Sans is self-hosted.
+- Day and night Seattle scenes, light and dark themes, and layouts that adapt down to phone width. No frameworks, cookies or third-party requests unless cookie-free analytics is switched on in Studio. DM Sans is self-hosted.
+- Each page gets its own title, description, canonical URL, JSON-LD and a 1200×630 share card drawn in Studio from the site's artwork. The build also writes `sitemap.xml`, `robots.txt`, `llms.txt` and, once there are posts, an Atom feed.
 - On every push to `main`, the [Pages workflow](https://github.com/koolestasian/koolestasian.github.io/actions/workflows/pages.yml) builds, runs `tests/check.py` and publishes `dist/`.
 
 ```
