@@ -157,7 +157,7 @@ for path in ("index.html", "about.html", "writing.html"):
     assert b"Synthetic beliefs" not in standalone[path].split(b"<main")[-1]
 refused(variant(pages=[dict(about, story=site["about"] + "\n\n{#how} See here."), philosophy]), "two sections use #how")
 # The About section on Home can be switched off. Navigation then points to the About page, or drops About.
-assert 'id="about"' in pages_built["index.html"].decode()
+assert 'id="about"' in build.build(variant(aboutOnHome=True, pages=[about]))["index.html"].decode()
 no_section = build.build(variant(aboutOnHome=False, pages=[about]))["index.html"].decode()
 assert 'id="about"' not in no_section and 'class="crossing"' not in no_section
 assert 'href="about.html"' in nav(no_section)
@@ -166,8 +166,10 @@ for path, html in no_about.items():
     if path.endswith(".html"):
         assert "#about" not in html.decode() and 'id="about"' not in html.decode(), path
 refused(variant(aboutOnHome="no"), "aboutOnHome must be true or false")
-noted = [dict(p, note="Synthetic note.") if p["slug"] == "teamsim" else p for p in projects]
-refused(variant(aboutOnHome=False, projects=noted), "teamsim has a note")
+# Notes render only for projects on Home; content with none on Home (Studio tests) has nothing to refuse.
+if shown := next((p for p in projects if p.get("listed", True)), None):
+    noted = [dict(p, note="Synthetic note.") if p is shown else p for p in projects]
+    refused(variant(aboutOnHome=False, projects=noted), re.escape(shown["title"]) + " has a note")
 
 # Categories: the owner's list and order; only categories in use get a filter; the ID makes the link.
 kinds = [dict(id="notes", name="Notes & <links>"), dict(id="essays", name="Essays"), dict(id="unused", name="Unused")]

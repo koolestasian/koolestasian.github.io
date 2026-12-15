@@ -391,7 +391,7 @@ def check_content(site):
 
 # Profile icons and the hosts each may point to. "link" accepts any public site.
 NETWORKS = {"git": ("github.com",), "linked": ("linkedin.com",), "x": ("x.com", "twitter.com"),
-            "scholar": ("scholar.google.com",), "huggingface": ("huggingface.co",), "link": ()}
+            "scholar": ("scholar.google.com",), "huggingface": ("huggingface.co",), "league": ("op.gg",), "link": ()}
 # A dated entry counts as Latest on Home for this many days. The page hides it
 # afterwards in the browser, so builds stay identical from day to day.
 RECENT_DAYS = 90
@@ -743,10 +743,10 @@ def build(site, uploads=None):
 
     news = ""
     if latest:
-        when, href, title, summary = max(latest, key=lambda row: row[0])
+        when, href, title, _ = max(latest, key=lambda row: row[0])
+        # Under the hero actions, where visitors see it before scrolling. Styled like the location line.
         news = (f'<aside class="latest" hidden data-until="{date.fromisoformat(when).toordinal() + RECENT_DAYS}">'
-                f'<span>{shared["latest"]} · {timestamp(when)}</span>'
-                f'<a href="{href}"><strong>{title}</strong> {summary}</a></aside>')
+                f'<span>{shared["latest"]} · {timestamp(when)}</span><a href="{href}">{title}</a></aside>')
     about = "".join(f"<p>{inline(s, refs)}</p>" for s in re.split(r"\n\s*\n", site["about"].strip()))
     clock = f'<span id="clock" data-zone="{shared["timezone"]}"></span>'
     person = {**person_ref, "alternateName": names(plain_name), "email": "mailto:" + site["email"],

@@ -877,6 +877,7 @@ const NETWORKS = {
   x:{name:'X',hosts:['x.com','twitter.com'],example:'https://x.com/your-handle'},
   huggingface:{name:'Hugging Face',hosts:['huggingface.co'],example:'https://huggingface.co/your-name'},
   scholar:{name:'Google Scholar',hosts:['scholar.google.com'],example:'https://scholar.google.com/citations?user=…'},
+  league:{name:'League of Legends',hosts:['op.gg'],example:'https://op.gg/lol/summoners/na/Name-NA1'},
   link:{name:'Other link',hosts:[],example:'https://example.org/'},
 };
 function settings() {

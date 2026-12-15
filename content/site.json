@@ -191,7 +191,7 @@
     }
   ],
   "labels": {
-    "work": "Work",
+    "work": "Projects",
     "aboutNav": "About",
     "contactNav": "Contact",
     "mainNav": "Main",
@@ -205,7 +205,7 @@
     "jump": "Jump!",
     "nextPose": "Next pose",
     "riderAlt": "Khanh snowboarding in a coral jacket below Whistler’s stone Inukshuk and the red Peak 2 Peak gondola.",
-    "workTitle": "Selected work",
+    "workTitle": "Projects",
     "repositories": "All repositories",
     "aboutTitle": "About me",
     "contactTitle": "Get in touch",
@@ -286,6 +286,11 @@
       "icon": "x",
       "label": "X",
       "url": "https://x.com/kkoolestasianz"
+    },
+    {
+      "icon": "league",
+      "label": "League of Legends",
+      "url": "https://op.gg/lol/summoners/na/Chaelamanna-NA1"
     }
   ],
   "seo": {
@@ -321,5 +326,6 @@
       "id": "life",
       "name": "Life"
     }
-  ]
+  ],
+  "aboutOnHome": false
 }

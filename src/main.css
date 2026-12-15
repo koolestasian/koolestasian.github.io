@@ -82,7 +82,7 @@ nav a:hover,.actions a:not(.primary):hover,.heading a:hover,.bottom a:hover,.tex
   background:radial-gradient(ellipse calc(var(--frame)*1.5) 76% at calc(50% - var(--frame)*.63) 20%,#fff9ff6b,transparent)
 }
 .night .hero::after{background:none}
-.location,.lab small,.lab-title span,.exchange small,.report small,code,pre{font:500 .875rem/1.5 Consolas,"SFMono-Regular","Liberation Mono",monospace}
+.location,.latest span,.lab small,.lab-title span,.exchange small,.report small,code,pre{font:500 .875rem/1.5 Consolas,"SFMono-Regular","Liberation Mono",monospace}
 .location{gap:9px;letter-spacing:.015em;font-weight:bold}
 .location .icon{height:1.21em;width:1.21em;color:var(--accent)}
 #clock:not(:empty)::before{content:"·";margin-right:9px}
@@ -97,7 +97,7 @@ h1{letter-spacing:-.055em;word-spacing:.025em;font-weight:760}
 .primary:hover{transform:translateY(-2px)}
 @media(min-width:1450px){
   .home nav,.actions{font-size:clamp(1rem,calc(.028 * var(--frame)),1.28rem)}
-  .location{font-size:clamp(.875rem,calc(.024 * var(--frame)),1.1rem)}
+  .location,.latest span{font-size:clamp(.875rem,calc(.024 * var(--frame)),1.1rem)}
   .home header{height:calc(var(--frame)*.18)}
   .home .brand img{width:calc(var(--frame)*.076);height:auto}
 }
@@ -336,6 +336,12 @@ th:first-child{text-align:left;padding-left:0}
 @media(max-width:380px){
   :root{--gutter:16px}
   header nav{font-size:.92rem}
+}
+/* The smallest phones fit brand, three links and the theme switch on one row. */
+@media(max-width:340px){
+  header nav{gap:6px;font-size:.88rem}
+}
+@media(max-width:380px){
   .primary{padding-inline:10px}
   .actions,.bottom{gap:11px}
   .actions a,.bottom a{gap:4px;font-size:.82rem}
@@ -897,11 +903,15 @@ footer p{color:var(--ink);text-wrap:balance}
   .project:hover:not(:focus-visible) .cover::before{content:none}
   header nav a:hover,.prose .post:hover h2{text-decoration:none}
 }
-.latest,.related{border-top:1px solid var(--line);margin-top:2rem;padding-top:1.5rem}
-.latest{display:flex;align-items:baseline;gap:8px 28px;flex-wrap:wrap;font-size:1.08rem;line-height:1.6}
-.latest span,.post .when{font-size:.94rem;font-weight:650;color:var(--muted)}
-.latest strong{color:var(--link);margin-right:.5em}
-.latest a:hover strong{text-decoration:underline}
+.related{border-top:1px solid var(--line);margin-top:2rem;padding-top:1.5rem}
+.post .when{font-size:.94rem;font-weight:650;color:var(--muted)}
+/* Newest post or project update, as a pill under the hero actions. */
+/* Newest post or project update, under the hero actions: a mono label like the location line, then the title. */
+.latest{display:flex;flex-wrap:wrap;align-items:baseline;column-gap:14px;margin-top:1.2em;max-width:min(30em,100%)}
+.latest span{letter-spacing:.015em;font-weight:bold}
+.latest a{font-size:clamp(1.02rem,calc(.03 * var(--frame)),1.3rem);font-weight:660;letter-spacing:-.02em;
+  text-decoration:underline;text-underline-offset:5px;text-decoration-thickness:1px;min-height:44px;display:inline-flex;align-items:center}
+.latest a:hover{text-decoration-thickness:2px}
 .story article.essay{max-width:43rem;display:block}
 .essay h1{font-size:clamp(2.25rem,5vw,3.7rem);margin:24px 0}
 .essay .byline{margin-bottom:28px}
