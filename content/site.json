@@ -181,12 +181,13 @@
       "slug": "gtmagic",
       "title": "GTMagic",
       "direct": true,
-      "summary": "A hackathon team’s tool that tests marketing messages on synthetic customers built from real customer quotes.",
-      "seoDescription": "GTMagic is a hackathon team project that builds a synthetic audience from real customer quotes and has it choose blind between marketing messages.",
+      "summary": "A hackathon team’s tool that tests marketing messages on synthetic customers. I helped build its backend pipeline.",
+      "seoDescription": "GTMagic is a hackathon team project that builds a synthetic audience from real customer quotes and has it choose blind between marketing messages. Khanh (Kevin) Pham helped implement its backend pipeline with the technical lead, connecting customer data, simulated audiences and message testing.",
       "listed": true,
       "repo": "https://github.com/nsbogert/GTMagic",
       "readme": "e48659bc05515b4f142f4ccb99fb93f70651402c",
-      "link": "https://github.com/nsbogert/GTMagic"
+      "link": "https://github.com/nsbogert/GTMagic",
+      "role": "I helped implement and refine the backend pipeline, working with the technical lead to connect customer information, simulated audiences, and message testing. I also helped review outputs and work through implementation details as evaluation findings guided changes to the approach."
     }
   ],
   "labels": {
