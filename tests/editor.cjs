@@ -330,6 +330,7 @@ async function run(browser, editor, visitor) {
   await fill('story','A synthetic body for testing the About page.');
   await btn('Include page');
   await btn('+ Draft Philosophy');
+  await p.getByLabel('Give Philosophy a separate page').uncheck();
   await fill('summary','An example decision.');
   await fill('story','More synthetic prose for this test.');
   await btn('Include page');

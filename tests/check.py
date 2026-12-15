@@ -151,7 +151,10 @@ assert 'href="about.html"' in nav(pages_built["index.html"].decode()) and "philo
 assert 'id="philosophy"' in pages_built["about.html"].decode()
 assert 'class="byline"' not in pages_built["about.html"].decode()
 standalone = build.build(variant(pages=[about, dict(philosophy, standalone=True), post("p", "P", "2026-01-01")]))
-assert "philosophy.html" in standalone and 'href="philosophy.html"' in standalone["writing.html"].decode()
+assert "philosophy.html" in build.build(variant(pages=[dict(philosophy, standalone=True)]))
+for path in ("index.html", "about.html", "writing.html"):
+    assert 'href="philosophy.html"' in nav(standalone[path].decode())
+    assert b"Synthetic beliefs" not in standalone[path].split(b"<main")[-1]
 refused(variant(pages=[dict(about, story=site["about"] + "\n\n{#how} See here."), philosophy]), "two sections use #how")
 
 # Profiles: unconfigured and private profiles stay out; icons must match their network.

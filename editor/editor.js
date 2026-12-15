@@ -92,7 +92,7 @@ function schedulePreview(delay = 350) {
 function draftModel(item) {
   const draft = structuredClone(model);
   if (item && model.hidden.includes(item)) {
-    if (item.kind === 'philosophy' && !site.pages.some(p=>p.kind === 'about')) {
+    if (item.kind === 'philosophy' && !item.standalone && !site.pages.some(p=>p.kind === 'about')) {
       const about = draft.hidden.find(p=>p.kind === 'about');
       if (!about) throw Error('Start an About page before previewing Philosophy.');
       include(draft,about);
@@ -989,6 +989,7 @@ function add(kind) {
     }
     // Start About from the verified short bio. Everything else starts empty.
     if (kind === 'about') p.story = site.about;
+    if (kind === 'philosophy') p.standalone = true;
   } else {
     Object.assign(p,{link:'',linkLabel:'',action:'',art:'',note:'',noteLabel:'',anchor:'',listed:true,direct:true});
   }
@@ -1041,7 +1042,7 @@ function pageList() {
     const item = allItems().find(p=>p.kind===kind);
     const name = kind === 'about' ? 'About' : 'Philosophy';
     panel.append(el('h3',name));
-    if (kind === 'philosophy') panel.append(el('p','Start with a belief and a decision it changed. Add this to About, or give it a page when there are several examples.'));
+    if (kind === 'philosophy') panel.append(el('p','Start with a belief and a decision it changed. The page title also appears in the menu.'));
     if (item) itemRow(item);
     else panel.append(button('+ Draft '+name,()=>add(kind)));
   }
@@ -1092,7 +1093,7 @@ function itemForm() {
   field(p,'summary',p.kind==='post'?'Why read this post?':'Short description',3);
   if (p.kind === 'philosophy') {
     check(panel,'Give Philosophy a separate page',p.standalone,v=>{p.standalone = v; refreshURL();});
-    panel.append(el('small','Include About first. Philosophy starts as a section of that page.'));
+    panel.append(el('small','Uncheck to include Philosophy as a section of About instead.'));
   }
   if (!isPage(p)) {
     // A saved story keeps its URL: it can leave Home but never become a bare link.

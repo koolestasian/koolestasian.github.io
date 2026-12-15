@@ -328,9 +328,9 @@ def check_content(site):
                     raise ValueError(f"{slug}: use a real date in YYYY-MM-DD format.") from None
         if updated and published and updated <= published:
             raise ValueError(f"{slug}: the revision date must follow publication.")
-    if "philosophy" in used and "about" not in used:
-        raise ValueError("Include the About page before sharing your philosophy.")
     for page in site["pages"]:
+        if page["kind"] == "philosophy" and not page.get("standalone") and "about" not in used:
+            raise ValueError("Include the About page before adding a Philosophy section, or give it a separate page.")
         slug, kind = page["slug"], page["kind"]
         if kind == "post":
             if not slug.startswith("writing-") or not page.get("published"):
@@ -412,6 +412,8 @@ def build(site, uploads=None):
     listed = [p for p in projects if p.get("listed", True)]
     stories = [p for p in projects if not p.get("direct")]
     pages = {p["slug"]: p for p in site["pages"]}
+    philosophy = pages.get("philosophy")
+    standalone = philosophy and philosophy.get("standalone")
     posts = sorted((p for p in pages.values() if p["kind"] == "post"),
                    key=lambda post: post["published"], reverse=True)
     if any(p["slug"] == "teamsim" for p in stories):
@@ -505,8 +507,11 @@ def build(site, uploads=None):
         base = "" if home else "./"
         about_link = "about.html" if "about" in pages else base + "#about"
         nav = f'<a href="{about_link}">{shared["aboutNav"]}</a>'
-        if posts:
-            links = f'<a href="writing.html">{shared["writingNav"]}</a>' + nav
+        if posts or standalone:
+            links = f'<a href="writing.html">{shared["writingNav"]}</a>' if posts else ""
+            if standalone:
+                links += f'<a href="philosophy.html">{escape(philosophy["title"])}</a>'
+            links += nav
             nav = (f'<span class="sections">{links}</span><details class="menu">'
                    f'<summary>{shared["menu"]}</summary><div>{links}</div></details>')
         item = item or {}
@@ -657,22 +662,16 @@ def build(site, uploads=None):
              f'<h1>{escape(title)}</h1><div class="prose">{content}</div></article>', item, schema)
 
     home_link = ("./#top", shared["name"])
-    philosophy = pages.get("philosophy")
+    if standalone:
+        article("philosophy", philosophy["title"], philosophy["summary"], home_link,
+                meta(philosophy) + prose(philosophy), philosophy,
+                {"@type": "WebPage", "author": person_ref, **dated(philosophy)})
     if "about" in pages:
         about_page = pages["about"]
         content = meta(about_page) + prose(about_page)
         notes.append(f'<a class="text-link" href="about.html">{shared["readAbout"]}</a>')
-        if philosophy:
-            title = escape(philosophy["title"])
-            content += f'<h2 id="philosophy">{title}</h2>'
-            if philosophy.get("standalone"):
-                content += (f'<p>{escape(philosophy["summary"])}</p>'
-                            f'<a class="text-link" href="philosophy.html">{shared["readPage"]}</a>')
-                article("philosophy", philosophy["title"], philosophy["summary"],
-                        ("about.html#philosophy", shared["aboutNav"]), meta(philosophy) + prose(philosophy),
-                        philosophy, {"@type": "WebPage", "author": person_ref, **dated(philosophy)})
-            else:
-                content += prose(philosophy)
+        if philosophy and not standalone:
+            content += f'<h2 id="philosophy">{escape(philosophy["title"])}</h2>' + prose(philosophy)
         article("about", about_page["title"], about_page["summary"], home_link, content,
                 about_page, {"@type": "AboutPage", "mainEntity": person_ref, **dated(about_page)})
 
@@ -690,10 +689,6 @@ def build(site, uploads=None):
                     meta(post) + prose(post) + extra, post,
                     {"@type": "BlogPosting", "headline": post["title"][:110], "author": person_ref,
                      "mainEntityOfPage": origin + post["slug"] + ".html", **dated(post)})
-        if philosophy:
-            href = "philosophy.html" if philosophy.get("standalone") else "about.html#philosophy"
-            archive.append(f'<a class="post" href="{href}"><h2>{escape(philosophy["title"])}</h2>'
-                           f'<p>{escape(philosophy["summary"])}</p></a>')
         article("writing", site["labels"]["writingNav"], posts[0]["title"] + " — " + site["name"],
                 home_link, "".join(archive), None,
                 {"@type": "CollectionPage", "author": person_ref, "hasPart": [

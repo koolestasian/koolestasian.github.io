@@ -849,7 +849,7 @@ footer p{color:var(--ink);text-wrap:balance}
 #reproduce [data-alias]{top:0}
 .sections{display:contents}
 .menu{display:none}
-@media(max-width:600px){
+@media(max-width:760px){
   .sections{display:none}
   .menu{display:block;position:relative;padding:0;margin:0;border:none;border-radius:0;background:none;font:inherit}
   .menu summary{min-height:44px;display:flex;align-items:center}
