@@ -242,17 +242,6 @@
       "card": "4ce3bfc71ad6e761c58c.card.jpg"
     },
     {
-      "kind": "about",
-      "slug": "about",
-      "title": "About me",
-      "summary": "I’m Khanh (Kevin) Pham, a computer science and business student at the University of Washington in Seattle.",
-      "published": "",
-      "updated": "",
-      "related": [],
-      "card": "a830fecedf9428346bce.card.jpg",
-      "cardKey": "98ea9167e2e7aadb"
-    },
-    {
       "kind": "philosophy",
       "slug": "philosophy",
       "title": "Philosophy",
