@@ -676,14 +676,14 @@ def build(site, uploads=None):
         links = related([p for p in projects if p["slug"] in item.get("related", [])], shared["related"])
         return cover + story(item, refs) + links
 
-    def article(slug, title, summary, back, content, item=None, schema=None):
+    def article(slug, title, summary, content, item=None, schema=None, *, back=None):
+        back_link = f'<a class="text-link" href="{back[0]}">{back[1]}</a>' if back else ""
         page(slug, title + " — " + site["name"], summary,
-             f'<article class="wrap essay"><a class="text-link" href="{back[0]}">{back[1]}</a>'
+             f'<article class="wrap essay">{back_link}'
              f'<h1>{escape(title)}</h1><div class="prose">{content}</div></article>', item, schema)
 
-    home_link = ("./#top", shared["name"])
     if standalone:
-        article("philosophy", philosophy["title"], philosophy["summary"], home_link,
+        article("philosophy", philosophy["title"], philosophy["summary"],
                 meta(philosophy) + prose(philosophy), philosophy,
                 {"@type": "WebPage", "author": person_ref, **dated(philosophy)})
     if "about" in pages:
@@ -692,7 +692,7 @@ def build(site, uploads=None):
         notes.append(f'<a class="text-link" href="about.html">{shared["readAbout"]}</a>')
         if philosophy and not standalone:
             content += f'<h2 id="philosophy">{escape(philosophy["title"])}</h2>' + prose(philosophy)
-        article("about", about_page["title"], about_page["summary"], home_link, content,
+        article("about", about_page["title"], about_page["summary"], content,
                 about_page, {"@type": "AboutPage", "mainEntity": person_ref, **dated(about_page)})
 
     bodies = {}
@@ -711,10 +711,11 @@ def build(site, uploads=None):
             extra = related(posts[i+1:i+2], shared["older"])
             bodies[post["slug"]] = prose(post)
             section = {"articleSection": topics[cid]} if cid else {}
-            article(post["slug"], post["title"], post["summary"], ("writing.html", shared["writingNav"]),
+            article(post["slug"], post["title"], post["summary"],
                     meta(post) + prose(post) + extra, post,
                     {"@type": "BlogPosting", "headline": post["title"][:110], "author": person_ref,
-                     "mainEntityOfPage": origin + post["slug"] + ".html", **section, **dated(post)})
+                     "mainEntityOfPage": origin + post["slug"] + ".html", **section, **dated(post)},
+                    back=("writing.html", shared["writingNav"]))
         # Filters for categories in use, in the owner's order. site.js hides the other posts;
         # without scripts every post stays listed with its category.
         used = [cid for cid in topics if any(post.get("category") == cid for post in posts)]
@@ -728,7 +729,7 @@ def build(site, uploads=None):
                       for cid in used]
             filters = f'<nav class="topics" aria-label="{shared["categories"]}">{"".join(links)}</nav>'
         article("writing", site["labels"]["writingNav"], posts[0]["title"] + " — " + site["name"],
-                home_link, filters + "".join(archive), None,
+                filters + "".join(archive), None,
                 {"@type": "CollectionPage", "author": person_ref, "hasPart": [
                     {"@type": "BlogPosting", "headline": post["title"][:110], "url": origin + post["slug"] + ".html",
                      "datePublished": post["published"]} for post in posts]})
