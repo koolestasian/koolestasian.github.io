@@ -234,3 +234,30 @@ if (menu) {
     if (!menu.contains(event.relatedTarget)) menu.open = false;
   });
 }
+
+// Blog categories: writing.html#topic-<id> lists only that category. Without this script every post stays listed.
+const topics = document.querySelector('.topics');
+if (topics) {
+  const links = [...topics.querySelectorAll('a')];
+  const posts = [...document.querySelectorAll('a.post')];
+  const filter = () => {
+    const wanted = location.hash.startsWith('#topic-') ? location.hash.slice(7) : '';
+    const pick = links.some(link => link.dataset.topic && link.dataset.topic === wanted) ? wanted : '';
+    for (const link of links) {
+      if (link.dataset.topic === pick) link.setAttribute('aria-current', 'true');
+      else link.removeAttribute('aria-current');
+    }
+    for (const post of posts) post.hidden = Boolean(pick) && post.dataset.topic !== pick;
+  };
+  topics.addEventListener('click', event => {
+    const link = event.target.closest('a');
+    if (!link || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+    event.preventDefault();
+    const url = link.dataset.topic ? '#topic-' + link.dataset.topic : location.pathname + location.search;
+    history.pushState(null, '', url);
+    filter();
+  });
+  addEventListener('hashchange', filter);
+  addEventListener('popstate', filter);
+  filter();
+}

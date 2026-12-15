@@ -1005,6 +1005,7 @@ function itemRow(p,i) {
   else if (p.listed === false) status = 'Off Home · '+status;
   else if (p.slug && site.featured === p.slug) status = 'Leads Home · '+status;
   else if (p.kind === 'post' && p.published) status = p.published;
+  if (p.kind === 'post' && categoryName(p.category)) status += ' · ' + categoryName(p.category);
   name.append(el('small',status));
   const pick = button('',()=>edit(p),'pick');
   if (!isPage(p) || p.cover) {
@@ -1063,6 +1064,79 @@ function writing() {
   panel.append(el('h3','Published · /writing.html'));
   if (!posts.length) panel.append(el('p','Nothing yet. Writing stays out of navigation until a post is included.'));
   posts.forEach(itemRow);
+  categoryList();
+}
+// Blog categories: the owner's own list. A post has at most one. The ID is set once from the
+// first name, so renaming keeps links such as writing.html#topic-essays working.
+const categoryName = id => site.categories?.find(c=>c.id===id)?.name.trim() || '';
+function addCategory(text) {
+  site.categories ||= [];
+  const name = text.trim().replace(/\s+/g,' ');
+  if (!name) {message('Type a name for the new category.'); return '';}
+  if (name.length > 40) {message('Keep category names to 40 characters.'); return '';}
+  if (site.categories.some(c=>c.name.trim().toLowerCase() === name.toLowerCase())) {
+    message('You already have a category called “'+name+'”.'); return '';
+  }
+  const base = name.normalize('NFKD').replace(/[̀-ͯ]/g,'').toLowerCase()
+    .replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'').slice(0,32).replace(/-$/,'') || 'category';
+  let id = base;
+  for (let n = 2; site.categories.some(c=>c.id===id); n++) id = base+'-'+n;
+  site.categories.push({id,name});
+  changed();
+  return id;
+}
+function categoryAdder(parent, label, done) {
+  const input = el('input');
+  input.name = 'newCategory';
+  input.maxLength = 40;
+  input.placeholder = label;
+  input.setAttribute('aria-label',label);
+  const add = () => {
+    const id = addCategory(input.value);
+    if (id) {input.value = ''; done(id);}
+  };
+  input.onkeydown = e => {if (e.key === 'Enter') {e.preventDefault(); add();}};
+  const r = row(input,button('+ Add category',add));
+  r.classList.add('adder');
+  parent.append(r);
+  return input;
+}
+function categoryList() {
+  site.categories ||= [];
+  panel.append(el('h3','Categories'),
+    el('p','Readers can filter the Blog by category. A category shows there once a published post uses it. Names become public when you save.'));
+  const box = el('div');
+  panel.append(box);
+  const posts = allItems().filter(p=>p.kind==='post');
+  const refresh = focus => {
+    box.replaceChildren();
+    if (!site.categories.length) box.append(el('p','No categories yet. Add one here or while editing a post.'));
+    site.categories.forEach((c,i) => {
+      const line = el('div','','line category');
+      line.dataset.drag = 'categories';
+      const used = posts.filter(p=>p.category===c.id).length;
+      const name = el('input');
+      name.name = 'category';
+      name.maxLength = 40;
+      name.value = c.name;
+      name.setAttribute('aria-label','Name of category '+(i+1));
+      name.oninput = () => {c.name = name.value; changed();};
+      line.append(grip(line,site.categories,i,refresh),name,el('small',used === 1 ? '1 post' : used+' posts'));
+      reorder(line,site.categories,i,c.name || 'category',refresh);
+      const drop = button('Remove',() => {
+        if (used && !confirm('Remove “'+c.name+'”? '+(used === 1 ? 'Its post' : 'Its '+used+' posts')+' will have no category.')) return;
+        for (const p of posts) if (p.category === c.id) p.category = '';
+        site.categories.splice(i,1);
+        changed(); refresh();
+      },'danger');
+      drop.setAttribute('aria-label','Remove category '+(c.name || (i+1)));
+      line.append(drop);
+      box.append(line);
+    });
+    if (focus !== undefined) box.querySelectorAll('[name=category]')[focus]?.focus();
+  };
+  refresh();
+  categoryAdder(panel,'New category, such as Essays',()=>refresh(site.categories.length-1));
 }
 const itemNoun = p => !isPage(p) ? 'project' : p.kind === 'post' ? 'post' : 'page';
 
@@ -1091,6 +1165,17 @@ function itemForm() {
     refreshURL();
   });
   field(p,'summary',p.kind==='post'?'Why read this post?':'Short description',3);
+  if (p.kind === 'post') {
+    const topic = el('div');
+    panel.append(topic);
+    const drawTopic = () => {
+      topic.replaceChildren();
+      choose(p,'category','Category',[['','No category'],...(site.categories || []).map(c=>[c.id,c.name.trim() || 'Unnamed category'])],topic);
+      categoryAdder(topic,'Or name a new category',id => {p.category = id; changed(); drawTopic();});
+      topic.append(el('small','Rename, reorder or remove categories in the Writing tab.'));
+    };
+    drawTopic();
+  }
   if (p.kind === 'philosophy') {
     check(panel,'Give Philosophy a separate page',p.standalone,v=>{p.standalone = v; refreshURL();});
     panel.append(el('small','Uncheck to include Philosophy as a section of About instead.'));

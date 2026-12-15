@@ -10,12 +10,25 @@ assert(process.cwd().startsWith(require('node:os').tmpdir()+path.sep));
 const python = process.env.PYTHON;
 const read = file => fs.readFileSync(file,'utf8');
 // The flow adds a project to Home, which fits six. Make room in this disposable copy if Home is full.
+// The Writing and Pages steps start from a site without posts or pages, so drop real ones from the copy too.
 {
   const seed = JSON.parse(read('content/site.json'));
   const onHome = seed.projects.filter(p=>p.listed !== false && p.direct);
+  let edited = false;
   if (seed.projects.filter(p=>p.listed !== false).length >= 6 && onHome.length) {
     onHome.at(-1).listed = false;
+    edited = true;
+  }
+  for (const page of seed.pages || []) {
+    fs.rmSync('content/'+page.slug+'.story.txt',{force:true});
+    if (page.card) fs.rmSync('content/media/'+page.card,{force:true});
+    if (page.cover) fs.rmSync('content/media/'+page.cover,{force:true});
+    edited = true;
+  }
+  seed.pages = [];
+  if (edited) {
     fs.writeFileSync('content/site.json',JSON.stringify(seed,null,2)+'\n');
+    execFileSync(python,['build.py'],{stdio:'ignore'});
   }
 }
 const crops = () => fs.readdirSync('content/media').filter(name=>name.endsWith('.crop.webp'));
@@ -56,6 +69,7 @@ async function run(browser, editor, visitor) {
   }
   const before = read('content/site.json');
   const initial = JSON.parse(before);
+  const siteOrigin = initial.seo?.domain ? 'https://'+initial.seo.domain.trim().toLowerCase()+'/' : 'https://koolestasian.github.io/';
   const old = await browser.newPage();
   await old.goto(editor);
   await old.getByRole('button',{name:'Home',exact:true}).waitFor();
@@ -126,9 +140,9 @@ async function run(browser, editor, visitor) {
   await v.goto(visitor);
   assert.equal(await v.innerText('.hero p'),'Intro changed once.');
   assert.equal(await v.innerText('.address a'),initial.email);
-  assert.equal(await v.innerText('nav a:last-of-type'),'Connect');
+  assert.equal(await v.innerText('nav > a:last-of-type'),'Connect');
   assert.equal(await v.getAttribute('meta[name=google-site-verification]','content'),'studio-test-token-123');
-  assert.equal(await v.getAttribute('meta[property="og:image"]','content'),'https://koolestasian.github.io/assets/'+saved.seo.card);
+  assert.equal(await v.getAttribute('meta[property="og:image"]','content'),siteOrigin+'assets/'+saved.seo.card);
   await v.locator('.portrait').scrollIntoViewIfNeeded();
   await v.locator('.portrait').evaluate(i=>i.decode());
   assert.equal(await v.locator('.portrait').evaluate(i=>i.naturalWidth),640);
@@ -243,7 +257,7 @@ async function run(browser, editor, visitor) {
   await frame.getByText(/A private paragraph/).waitFor();
   const draftURL = await p.getAttribute('#open','href');
   assert(draftURL.includes('/draft-'));
-  assert.equal(await p.innerText('#destination'),'https://koolestasian.github.io/'+path);
+  assert.equal(await p.innerText('#destination'),siteOrigin+path);
   assert.equal((await v.goto(visitor+path)).status(),404);
   assert.deepEqual(mediaNames,fs.readdirSync('content/media'));
   assert.equal((await p.request.get(visitor+await frame.locator('img.cover').getAttribute('src'))).status(),404);
@@ -302,6 +316,43 @@ async function run(browser, editor, visitor) {
   assert.equal(await v.locator('.related a[href="small-useful.html"]').count(),1);
   await v.goto(visitor+'small-useful.html');
   assert.equal(await v.locator('.related a[href="writing-second-synthetic-post.html"]').count(),1);
+  // Categories: added in Studio, chosen per post, filtered on the Blog by an ID that survives a rename.
+  await btn('Writing');
+  await fill('newCategory','Essays');
+  await btn('+ Add category');
+  assert.equal(await p.inputValue('[name=category]'),'Essays');
+  await btn(/^Second synthetic post/);
+  await p.selectOption('[name=category]','essays');
+  await btn('Writing');
+  await btn(new RegExp('^'+longTitle.slice(0,20)));
+  await fill('newCategory','Field notes');
+  await p.press('[name=newCategory]','Enter');
+  assert.equal(await p.inputValue('[name=category]'),'field-notes');
+  await submit();
+  assert.deepEqual(JSON.parse(read('content/site.json')).categories,[{id:'essays',name:'Essays'},{id:'field-notes',name:'Field notes'}]);
+  await v.goto(visitor+'writing.html');
+  assert.deepEqual(await v.locator('.topics a').allTextContents(),['All 2','Essays 1','Field notes 1']);
+  await v.click('.topics a[data-topic=essays]');
+  assert(v.url().endsWith('writing.html#topic-essays'),v.url());
+  assert.deepEqual(await v.locator('.post:visible h2').allInnerTexts(),['Second synthetic post']);
+  await v.click('.topics a[data-topic=""]');
+  assert.equal(await v.locator('.post:visible').count(),2);
+  await v.goto(visitor+'writing.html#topic-field-notes');
+  assert.deepEqual(await v.locator('.post:visible h2').allInnerTexts(),[longTitle]);
+  assert.equal(await v.getAttribute('.topics [aria-current]','data-topic'),'field-notes');
+  await btn('Writing');
+  await p.locator('[name=category]').first().fill('Long essays');
+  await submit();
+  await v.goto(visitor+'writing-second-synthetic-post.html');
+  assert.equal(await v.locator('.byline a[href="writing.html#topic-essays"]').innerText(),'Long essays');
+  await btn('Writing');
+  await p.getByRole('button',{name:/^Remove category/}).first().click();
+  await submit();
+  const sorted = JSON.parse(read('content/site.json'));
+  assert.deepEqual(sorted.categories,[{id:'field-notes',name:'Field notes'}]);
+  assert(!sorted.pages.some(x=>x.category === 'essays'));
+  await v.goto(visitor+'writing.html');
+  assert.deepEqual(await v.locator('.topics a').allTextContents(),['All 2','Field notes 1']);
   await btn('Projects');
   await btn(/^Small & Useful/);
   await btn('Hide as draft');

@@ -119,3 +119,8 @@ optgroup{font-weight:600}
 summary .grip{min-height:32px;vertical-align:middle}
 #panel div.over{outline:3px dashed #8863cc;outline-offset:6px;border-radius:12px;background:#f6f1ff}
 #preview-state.danger{color:#a21e45}
+.line.category input{flex:1;min-width:0;width:auto;margin:0 6px 0 0}
+.line.category small{white-space:nowrap;margin:0 4px}
+#panel .adder{justify-content:flex-start;flex-wrap:nowrap;margin-top:12px}
+#panel .adder input{flex:1;min-width:0;width:auto;margin:0}
+#panel .adder button{min-height:44px}

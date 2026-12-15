@@ -157,6 +157,32 @@ for path in ("index.html", "about.html", "writing.html"):
     assert b"Synthetic beliefs" not in standalone[path].split(b"<main")[-1]
 refused(variant(pages=[dict(about, story=site["about"] + "\n\n{#how} See here."), philosophy]), "two sections use #how")
 
+# Categories: the owner's list and order; only categories in use get a filter; the ID makes the link.
+kinds = [dict(id="notes", name="Notes & <links>"), dict(id="essays", name="Essays"), dict(id="unused", name="Unused")]
+sorted_posts = [dict(post("a", "A", "2026-01-01"), category="essays"), dict(post("b", "B", "2026-02-01"), category="notes"),
+                dict(post("c", "C", "2026-03-01"), category="essays"), post("d", "D", "2026-04-01")]
+grouped = build.build(variant(categories=kinds, pages=sorted_posts))
+archive = grouped["writing.html"].decode()
+filters = re.search(r'<nav class="topics" aria-label="Categories">(.*?)</nav>', archive)[1]
+assert re.findall(r'data-topic="([a-z]*)"', filters) == ["", "notes", "essays"], filters
+assert '>All <span>4</span>' in filters and 'Notes &amp; &lt;links&gt; <span id="topic-notes">1</span>' in filters
+assert 'href="#topic-essays" data-topic="essays">Essays <span id="topic-essays">2</span>' in filters and "Unused" not in archive
+assert re.findall(r'class="post" href="(writing-[a-z]+)\.html"(?: data-topic="([a-z]+)")?', archive) == [
+    ("writing-d", ""), ("writing-c", "essays"), ("writing-b", "notes"), ("writing-a", "essays")]
+a_page = grouped["writing-a.html"].decode()
+assert '<span><a href="writing.html#topic-essays">Essays</a></span>' in a_page.split('class="byline"')[1].split("</div>")[0]
+assert '"articleSection": "Essays"' in a_page and "articleSection" not in grouped["writing-d.html"].decode()
+feed = grouped["feed.xml"].decode()
+assert '<category term="notes" label="Notes &amp; &lt;links&gt;"/>' in feed and feed.count("<category ") == 3
+assert "(Essays, 2026-01-01)" in grouped["llms.txt"].decode() and "(2026-04-01)" in grouped["llms.txt"].decode()
+plain = build.build(variant(categories=kinds, pages=[post("d", "D", "2026-04-01")]))["writing.html"].decode()
+assert 'class="topics"' not in plain and "data-topic" not in plain
+refused(variant(categories=kinds, pages=[dict(post("x", "X", "2026-01-01"), category="gone")]), "choose one of your categories")
+refused(variant(categories=kinds, pages=[dict(about, category="essays")]), "choose one of your categories")
+refused(variant(categories=kinds + [dict(id="essays-2", name=" essays ")]), "listed twice")
+refused(variant(categories=[dict(id="Bad ID", name="Bad")]), "valid ID")
+refused(variant(categories=[dict(id="blank", name="  ")]), "name of up to 40")
+
 # Profiles: unconfigured and private profiles stay out; icons must match their network.
 x = dict(icon="x", label="X", url="")
 others = [p for p in site["profiles"] if p["icon"] != "x"]

@@ -66,7 +66,7 @@ def check_slug(slug):
 EXTRA_LABELS = dict(writingNav="Writing", menu="Menu", repoLabel="Current repository",
                     latest="Latest", older="Older post", related="Related work",
                     published="Published", updated="Updated", readAbout="More about me",
-                    readPage="Read the full page")
+                    readPage="Read the full page", allPosts="All", categories="Categories")
 
 
 def load():
@@ -83,6 +83,7 @@ def load():
 def upgrade(site):
     """Default fields added after the first release, so older content and undo snapshots still build."""
     site.setdefault("pages", [])
+    site.setdefault("categories", [])
     site.setdefault("profiles", [
         {"icon": icon, "label": site["labels"].get(key + "Label", key), "url": site.get(key, "")}
         for icon, key in (("git", "github"), ("linked", "linkedin")) if site.get(key)
@@ -328,6 +329,21 @@ def check_content(site):
                     raise ValueError(f"{slug}: use a real date in YYYY-MM-DD format.") from None
         if updated and published and updated <= published:
             raise ValueError(f"{slug}: the revision date must follow publication.")
+    # Blog categories: the owner's own list. The ID stays fixed so links to a filter keep working.
+    categories, names = set(), set()
+    for category in site.get("categories", []):
+        cid, name = category.get("id", ""), category.get("name", "").strip()
+        if not re.fullmatch("[a-z0-9]+(-[a-z0-9]+)*", cid) or len(cid) > 40:
+            raise ValueError("Add categories in Studio so each one gets a valid ID.")
+        if not name or len(name) > 40:
+            raise ValueError("Give each category a name of up to 40 characters.")
+        if cid in categories or name.casefold() in names:
+            raise ValueError(f"Category '{name}' is listed twice. Give each category its own name.")
+        categories.add(cid)
+        names.add(name.casefold())
+    for page in site["pages"]:
+        if page.get("category") and (page["kind"] != "post" or page["category"] not in categories):
+            raise ValueError(f"{page['slug']}: choose one of your categories or none.")
     for page in site["pages"]:
         if page["kind"] == "philosophy" and not page.get("standalone") and "about" not in used:
             raise ValueError("Include the About page before adding a Philosophy section, or give it a separate page.")
@@ -416,6 +432,8 @@ def build(site, uploads=None):
     standalone = philosophy and philosophy.get("standalone")
     posts = sorted((p for p in pages.values() if p["kind"] == "post"),
                    key=lambda post: post["published"], reverse=True)
+    # Category name by ID, in the owner's order. Only categories a public post uses appear on the site.
+    topics = {c["id"]: c["name"].strip() for c in site.get("categories", [])}
     if any(p["slug"] == "teamsim" for p in stories):
         files.update({name: read_bytes(SRC / name) for name in REPLAY})
 
@@ -582,6 +600,8 @@ def build(site, uploads=None):
         for key in ("published", "updated"):
             if item.get(key):
                 parts.append(shared[key] + " " + timestamp(item[key]))
+        if item.get("category"):
+            parts.append(f'<a href="writing.html#topic-{item["category"]}">{escape(topics[item["category"]])}</a>')
         if item.get("repo"):
             parts.append(f'<a href="{escape(item["repo"])}">{shared["git"]} {shared["repoLabel"]}</a>')
         return '<div class="byline">' + "".join(f"<span>{v}</span>" for v in parts) + "</div>"
@@ -680,17 +700,35 @@ def build(site, uploads=None):
         archive = []
         for i, post in enumerate(posts):
             title, summary = escape(post["title"]), escape(post["summary"])
-            archive.append(f'<a class="post" href="{destination(post)}">{timestamp(post["published"])}'
+            cid = post.get("category", "")
+            tag, data = "", ""
+            if cid:
+                tag, data = f' · <span class="topic">{escape(topics[cid])}</span>', f' data-topic="{cid}"'
+            archive.append(f'<a class="post" href="{destination(post)}"{data}>'
+                           f'<span class="when">{timestamp(post["published"])}{tag}</span>'
                            f'<h2>{title}</h2><p>{summary}</p></a>')
             latest.append((post.get("updated") or post["published"], destination(post), title, summary))
             extra = related(posts[i+1:i+2], shared["older"])
             bodies[post["slug"]] = prose(post)
+            section = {"articleSection": topics[cid]} if cid else {}
             article(post["slug"], post["title"], post["summary"], ("writing.html", shared["writingNav"]),
                     meta(post) + prose(post) + extra, post,
                     {"@type": "BlogPosting", "headline": post["title"][:110], "author": person_ref,
-                     "mainEntityOfPage": origin + post["slug"] + ".html", **dated(post)})
+                     "mainEntityOfPage": origin + post["slug"] + ".html", **section, **dated(post)})
+        # Filters for categories in use, in the owner's order. site.js hides the other posts;
+        # without scripts every post stays listed with its category.
+        used = [cid for cid in topics if any(post.get("category") == cid for post in posts)]
+        filters = ""
+        if used:
+            links = [f'<a href="writing.html" data-topic="" aria-current="true">{shared["allPosts"]} '
+                     f'<span>{len(posts)}</span></a>']
+            # The anchor sits on the count, so arriving from a post does not draw a focus ring.
+            links += [f'<a href="#topic-{cid}" data-topic="{cid}">{escape(topics[cid])} '
+                      f'<span id="topic-{cid}">{sum(post.get("category") == cid for post in posts)}</span></a>'
+                      for cid in used]
+            filters = f'<nav class="topics" aria-label="{shared["categories"]}">{"".join(links)}</nav>'
         article("writing", site["labels"]["writingNav"], posts[0]["title"] + " — " + site["name"],
-                home_link, "".join(archive), None,
+                home_link, filters + "".join(archive), None,
                 {"@type": "CollectionPage", "author": person_ref, "hasPart": [
                     {"@type": "BlogPosting", "headline": post["title"][:110], "url": origin + post["slug"] + ".html",
                      "datePublished": post["published"]} for post in posts]})
@@ -754,10 +792,12 @@ def discovery(site, seo, origin, listing, refs, posts, bodies):
             kind = " (repository)" if p.get("direct") else ""
             lines.append(f"- [{p['title']}]({url}){kind}: {p.get('seoDescription') or p['summary']}")
     pages = {p["slug"]: p for p in site["pages"]}
+    topics = {c["id"]: c["name"].strip() for c in site.get("categories", [])}
     if posts:
         lines += ["", "## Writing", ""]
         lines += [f"- [{post['title']}]({origin}{post['slug']}.html): {post.get('seoDescription') or post['summary']}"
-                  f" ({post['published']})" for post in posts]
+                  f" ({', '.join(filter(None, [topics.get(post.get('category', ''), ''), post['published']]))})"
+                  for post in posts]
         lines.append(f"- [Atom feed]({origin}feed.xml)")
     lines += ["", "## Pages", "", f"- [Home]({origin}): {seo['title'] or site['name']}"]
     if "about" in pages:
@@ -777,6 +817,8 @@ def discovery(site, seo, origin, listing, refs, posts, bodies):
             f'    <published>{stamp(post["published"])}</published>\n'
             f'    <updated>{stamp(post.get("updated") or post["published"])}</updated>\n'
             f'    <summary>{escape(post["summary"])}</summary>\n'
+            + (f'    <category term="{post["category"]}" label="{escape(topics[post["category"]])}"/>\n'
+               if post.get("category") else "") +
             f'    <content type="html" xml:base="{origin}">{escape(bodies[post["slug"]])}</content>\n  </entry>\n'
             for post in posts)
         out["feed.xml"] = (f'<?xml version="1.0" encoding="utf-8"?>\n<feed xmlns="http://www.w3.org/2005/Atom">\n'
