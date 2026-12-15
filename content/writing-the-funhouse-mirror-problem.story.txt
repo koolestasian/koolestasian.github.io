@@ -1,8 +1,8 @@
-A few weeks ago, I started researching behavioral digital twins: AI stand-ins meant to predict what real people will buy, click, vote for, or show up to before you ever ship a product or change a price. On paper, the pitch feels inevitable. Companies burn months and six-figure budgets on slow focus groups and surveys. Spin up a few thousand simulated personas on a frontier model, run the experiment in an afternoon, and wait for scaling laws to handle whatever fidelity gap remains.
+Behavioral digital twins are AI stand-ins meant to predict what real people will buy, click, vote for, or show up to before you ever ship a product or change a price. On paper, the pitch feels inevitable. Companies burn months and six-figure budgets on slow focus groups and surveys. Spin up a few thousand simulated personas on a frontier model, run the experiment in an afternoon, and wait for scaling laws to handle whatever fidelity gap remains.
 
 Then I actually read the 2025–2026 empirical record.
 
-Over $5.8B in disclosed valuations and acquisitions has poured into horizontal synthetic-research platforms across just four companies—Simile, Listen Labs (reportedly acquired by Salesforce for $2.0B), Aaru, and Outset. Yet when independent researchers tested prompted digital twins against real human behavior, the results did not look like a rough early version of a working technology. They looked like a structural failure.
+Over $5.8B in disclosed valuations and acquisitions has poured into horizontal synthetic-research platforms across just four companies—**Simile**, **Listen Labs** (reportedly acquired by Salesforce for $2.0B), **Aaru**, and **Outset**. Yet when independent researchers tested prompted digital twins against real human behavior, the results looked like a structural failure.
 
 The problem is a category error: treating a language model as a substitute research participant rather than what it actually is—a systematically biased, high-dimensional behavioral feature generator.
 
@@ -14,7 +14,7 @@ In September 2026, 23 researchers led by Columbia published a peer-reviewed mega
 
 The most damning number in the paper is simple distance: full-persona twins stayed closer to an empty, unprompted base LLM ($\text{MAD} = 0.175$) than to the actual people they were supposed to represent ($\text{MAD} = 0.252$).
 
-They also exhibited what the authors call the *predictability paradox*. Out-of-sample $R^2$ for predicting a twin's attitude from its profile hit **0.75**, whereas real humans only predicted themselves at $R^2 = 0.54$ on retests. A twin that never contradicts itself is not more accurate—it is less human. Real people are noisy, distracted, tired, and context-dependent. Prompted personas are clean caricatures.
+They also exhibited what the authors call the *predictability paradox*. Out-of-sample $R^2$ for predicting a twin's attitude from its profile hit **0.75**, whereas real humans only predicted themselves at $R^2 = 0.54$ on retests. A twin that never contradicts itself is just less human. Real people are noisy, distracted, tired, and context-dependent while prompted personas are clean caricatures.
 
 That pattern repeats everywhere you look when independent auditors check the numbers:
 
@@ -103,7 +103,7 @@ Even if frontier prompting worked, the unit economics collapse the moment you mo
   <figcaption>Modeled estimates using December 2026 API and H100 SGLang serving rates. The classical ML row sets the mandatory cost and accuracy floor.</figcaption>
 </figure>
 
-If your simulation engine costs $11,250 per sweep and still misses real behavior by 12 points, you did not build decision infrastructure. You built an expensive random number generator with good grammar.
+If your simulation engine costs $11,250 per sweep and still misses real behavior by 12 points, you just built an expensive random number generator with good grammar.
 
 ---
 
@@ -181,7 +181,7 @@ Mathematically, the cleanest framework for Layer 3 is **Generative Augmented Inf
 
 ## IV. Building a Scoreboard That Cannot Lie
 
-The hardest part of working in behavioral simulation is not writing the inference pipeline. It is resisting the temptation to grade your own homework.
+The hardest part of working in behavioral simulation is resisting the temptation to grade your own homework.
 
 Almost every splashy synthetic-research demo commits the same sins: testing on historical datasets the model already saw during pretraining, evaluating synthetic averages without individual-level checks, or comparing an AI agent against nothing instead of a boring $0.002 gradient-boosted baseline.
 
@@ -241,8 +241,6 @@ def profile_shuffle_check(
     }
 ```
 
-Real people flake when it rains. They hesitate at checkout when a $2 item jumps to $2.40. They act completely differently during midterm week than on a sunny Saturday. An AI agent that writes an articulate paragraph about its feelings while missing all three is not a digital twin—it is theater.
+Real people flake when it rains. They hesitate at checkout when a $2 item jumps to $2.40. They act completely differently during midterm week than on a sunny Saturday. An AI agent that writes an articulate paragraph about its feelings while missing all three simply can not be called a digital twin.
 
-The way out is not better roleplay. It is putting hard constraints back in plain code, extracting raw behavioral signals from compact base models, anchoring every prediction to real-world telemetry with honest error bars, and letting a frozen scoreboard decide what survives.
-
-Either the model beats boring math on reality, or you cut it.
+The only way out is putting hard constraints back in plain code, extracting raw behavioral signals from compact base models, anchoring every prediction to real-world telemetry with honest error bars, and letting a frozen scoreboard decide what survives.
