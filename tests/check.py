@@ -271,6 +271,8 @@ def discovery_checks(files, model, label):
             assert head.meta["og:type"] == "article" and head.meta["article:published_time"] == item["published"]
         elif item and not item.get("kind"):
             assert data["about"]["name"] == item["title"] and data["author"]["@id"] == origin + "#person"
+            # A crawler that lands here first still learns who wrote it and what they do.
+            assert data["author"]["description"] == (seo["role"] or model["description"]), name
             if item.get("repo"):
                 assert data["about"]["codeRepository"] == item["repo"], name
         analytics = seo["analytics"] and build.ANALYTICS[seo["analytics"]][1]

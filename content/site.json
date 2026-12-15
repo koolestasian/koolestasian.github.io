@@ -81,8 +81,8 @@
       "repo": "https://github.com/koolestasian/teamsim",
       "readme": "d70053583170a960072337d7136a73a10113aca2",
       "seoDescription": "teamsim is a simulated team workspace by Khanh (Kevin) Pham that tests whether a chat bot shares private messages with the wrong people. Changing “9” to “nine” got a leaked budget past both of its leak checks.",
-      "card": "3bfb41625ea8e8f6a33d.card.jpg",
-      "cardKey": "fbca691ae16955fe"
+      "card": "8521e8b6a52385075f9b.card.jpg",
+      "cardKey": "83532c3b22594664"
     },
     {
       "slug": "harness",
@@ -114,8 +114,8 @@
       "repo": "https://github.com/koolestasian/harness",
       "readme": "391ecb12b6dff7854745f6b9a8a95ae5c5b9c9f8",
       "seoDescription": "Harness is a desktop app by Khanh (Kevin) Pham for handing a coding project from one AI agent to another. In 12 handoff runs every process exited cleanly, yet three terminal replies were incomplete.",
-      "card": "5dada9e11fce21861247.card.jpg",
-      "cardKey": "ca1f8760dd1193a5"
+      "card": "57b47bb8b37664a9ee34.card.jpg",
+      "cardKey": "abe3328018193184"
     },
     {
       "slug": "casefile",
@@ -152,8 +152,8 @@
       "repo": "https://github.com/koolestasian/casefile",
       "readme": "2809ca4a8d31a76975c4b2b70fceae8e0a0bc1b5",
       "seoDescription": "Casefile matches stolen-property reports to pawn records for human review. Khanh (Kevin) Pham led its architecture, optimization and evaluation for a case competition team; property matching went from 5.17 seconds to 95 milliseconds on 2,000 synthetic cases.",
-      "card": "fac79670450e31990985.card.jpg",
-      "cardKey": "674adf5d6083aacf"
+      "card": "8e4319092efbaa414dab.card.jpg",
+      "cardKey": "32b1a5da105d4e7f"
     },
     {
       "slug": "medverify-fhir",
@@ -256,8 +256,8 @@
     "indexnow": "",
     "analytics": "",
     "analyticsId": "",
-    "card": "33937fafcb9096c89a31.card.jpg",
-    "cardKey": "a7c9641e2e214782",
+    "card": "d1d04fc2802fc679bbdc.card.jpg",
+    "cardKey": "562fbbf4c93efe9a",
     "cardAlt": ""
   }
 }

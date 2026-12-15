@@ -413,7 +413,7 @@ function photo(obj, key, alt, title) {
 // Share cards: 1200×630 JPEGs drawn from the site's own artwork. Link previews on LinkedIn,
 // Slack, Discord and X show them. build.py's card_key() computes the same fingerprint, and
 // tests/check.py fails when an automatic card no longer matches its title or summary.
-const CARD_VERSION = 1, CARD_W = 1200, CARD_H = 630;
+const CARD_VERSION = 2, CARD_W = 1200, CARD_H = 630;
 const ACCENT = {iris:'#7043b4', tide:'#075951', berry:'#8a184e'};
 const ART = {teamsim:0, harness:1, casefile:2};
 const cardHost = () => (site.seo.domain || '').trim().toLowerCase() || new URL(model.defaultOrigin).hostname;
@@ -488,7 +488,7 @@ async function renderCard(item) {
     fade.addColorStop(0,'rgba(252,247,255,.94)'); fade.addColorStop(.7,'rgba(252,247,255,.75)'); fade.addColorStop(1,'rgba(252,247,255,0)');
     ctx.fillStyle = fade; ctx.fillRect(0,0,760,CARD_H);
     const [size, name] = fitted(ctx, site.name, 640, 2, 76, 52, '800');
-    let y = 150;
+    let y = 96;
     ctx.fillStyle = ink;
     for (const line of name) { y += size; ctx.fillText(line, 72, y); y += 8; }
     ctx.fillStyle = muted;
@@ -515,7 +515,7 @@ async function renderCard(item) {
     let y = 128;
     ctx.fillStyle = ink;
     for (const line of title) { y += size * 1.08; ctx.fillText(line, 64, y); }
-    const [small, summary] = fitted(ctx, item.summary || '', 470, Math.max(2, 6 - title.length), 30, 24, '500');
+    const [small, summary] = fitted(ctx, item.summary || '', 470, Math.max(2, 6 - title.length), 34, 26, '500');
     ctx.fillStyle = muted; y += 18;
     for (const line of summary) { y += small * 1.32; ctx.fillText(line, 64, y); }
   }

@@ -23,7 +23,7 @@ MEDIA = re.compile(r"[0-9a-f]{20}\.crop\.webp")
 # Share cards: 1200x630 JPEGs that Studio renders from the site's artwork.
 CARD = re.compile(r"[0-9a-f]{20}\.card\.jpg")
 CARD_SIZE = (1200, 630)
-CARD_VERSION = 1
+CARD_VERSION = 2
 # Search, sharing and AI-assistant settings. Every key is optional; blank turns a feature off.
 SEO = dict(domain="", title="", description="", role="", school="", topics="", google="", bing="",
            indexnow="", analytics="", analyticsId="", card="", cardKey="", cardAlt="")
@@ -481,7 +481,8 @@ def build(site, uploads=None):
         if len(item.get("seoTitle", "")) > 90 or len(item.get("seoDescription", "")) > 300:
             raise ValueError(f"{item['slug']}: shorten the search title or description.")
     plain_name = site["name"]
-    person_ref = {"@type": "Person", "@id": origin + "#person", "name": plain_name, "url": origin}
+    person_ref = {"@type": "Person", "@id": origin + "#person", "name": plain_name, "url": origin,
+                  "description": seo["role"] or site["description"]}
     public_profiles = [p["url"] for p in site["profiles"] if p.get("url") and not p.get("hidden")]
     x_handle = next((urlsplit(u).path.strip("/") for u in public_profiles
                      if urlsplit(u).hostname in ("x.com", "twitter.com") and urlsplit(u).path.strip("/")), "")
@@ -708,7 +709,7 @@ def build(site, uploads=None):
     about = "".join(f"<p>{inline(s, refs)}</p>" for s in re.split(r"\n\s*\n", site["about"].strip()))
     clock = f'<span id="clock" data-zone="{shared["timezone"]}"></span>'
     person = {**person_ref, "alternateName": names(plain_name), "email": "mailto:" + site["email"],
-              "description": seo["role"] or site["description"], "sameAs": public_profiles,
+              "sameAs": public_profiles,
               "homeLocation": {"@type": "Place", "name": site["location"]}}
     if seo["school"]:
         person["affiliation"] = {"@type": "CollegeOrUniversity", "name": seo["school"]}
