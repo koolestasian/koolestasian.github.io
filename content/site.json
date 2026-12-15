@@ -4,7 +4,7 @@
   "description": "I study computer science at the University of Washington. I build tests for AI agents and look for ways those tests can miss a failure.",
   "location": "Seattle, WA",
   "timezone": "America/Los_Angeles",
-  "intro": "I build counterfactual world models of human behavior at scale. Focusing on behavioral simulation, calibration, sandboxed RL environments, and LLM evals for Agents. ",
+  "intro": "I am building world models of human behavior at scale. ",
   "about": "I study CS at the University of Washington and spend most of my time trying to keep AI systems grounded in reality. Lately that's meant two things: building deterministic verifiers and working on behavioral models to forecast real human decisions.",
   "contact": "",
   "email": "khanh03@uw.edu",
