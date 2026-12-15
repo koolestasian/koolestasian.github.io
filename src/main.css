@@ -280,9 +280,10 @@ th:first-child{text-align:left;padding-left:0}
 @media(max-width:760px){
   :root{--gutter:max(20px,6vw)}
   header{height:76px}
-  .brand{width:37px}
+  .brand{width:44px;flex:none;margin-left:-4px}
   .brand img{width:36px}
-  nav{gap:clamp(16px,4.7vw,28px);font-size:.96rem}
+  header nav{gap:clamp(10px,calc(10vw - 22px),24px);font-size:.96rem}
+  header nav>a{min-width:44px;justify-content:center}
   #theme{--travel:24px}
   .hero h1{font-size:clamp(2rem,8.95vw,3.65rem);margin:14px 0}
   .hero p{max-width:29em;width:auto;font-size:1.07rem}
@@ -334,7 +335,7 @@ th:first-child{text-align:left;padding-left:0}
 }
 @media(max-width:380px){
   :root{--gutter:16px}
-  nav{gap:11px;font-size:.89rem}
+  header nav{font-size:.92rem}
   .primary{padding-inline:10px}
   .actions,.bottom{gap:11px}
   .actions a,.bottom a{gap:4px;font-size:.82rem}
@@ -631,7 +632,10 @@ details[open] summary::before{content:"−"}
   #work{padding-top:18px}
   #about .window{order:2}
   #about-title{margin-bottom:14px}
-  .home.docked header,.story.docked header{height:58px}
+  :root{--bar:58px;scroll-padding-top:calc(var(--bar) + 12px)}
+  /* These sections have their own top inset. Tuck the scenery under the bar. */
+  #work,#about{scroll-margin-top:-12px}
+  .home.docked header,.story.docked header{height:var(--bar)}
   .story.docked main{margin-top:16px}
   .bottom{gap:14px}
   .study{width:100%}
@@ -852,10 +856,46 @@ footer p{color:var(--ink);text-wrap:balance}
 @media(max-width:760px){
   .sections{display:none}
   .menu{display:block;position:relative;padding:0;margin:0;border:none;border-radius:0;background:none;font:inherit}
-  .menu summary{min-height:44px;display:flex;align-items:center}
+  .menu summary{min-height:44px;display:flex;align-items:center;gap:6px;color:inherit}
   .menu summary::before{display:none}
-  .menu div{position:absolute;top:100%;left:50%;transform:translateX(-50%);padding:8px 20px;border:1px solid var(--line);border-radius:12px;background:var(--paper);box-shadow:0 6px 22px #201a3622}
-  .menu a{display:flex}
+  .menu summary::after{
+    content:"";width:5px;height:5px;border:solid currentColor;border-width:0 2px 2px 0;
+    transform:translateY(-2px) rotate(45deg)
+  }
+  .menu[open] summary{color:var(--link)}
+  .menu[open] summary::after{transform:translateY(2px) rotate(225deg)}
+  .menu div{
+    position:absolute;top:100%;left:50%;transform:translateX(-50%);
+    width:min(12rem,60vw);max-height:calc(100dvh - 84px);overflow:auto;overscroll-behavior:contain;
+    padding:6px;border:1px solid var(--line);border-radius:16px;
+    background:var(--paper);color:var(--ink);box-shadow:0 3px 0 #27164514,0 12px 32px #20103930;
+    font-size:1rem
+  }
+  .menu a{display:flex;min-height:48px;padding:10px 14px;border-radius:10px;outline-offset:-3px;position:relative}
+  .menu a+a::before{
+    content:"";position:absolute;inset:0 14px auto;height:1px;background:var(--line);opacity:.55
+  }
+  .menu a:where(:active,:focus-visible){background:var(--tint);color:var(--link)}
+  .profile{min-width:44px}
+  .address a{display:flex;align-items:center;min-height:44px}
+  .actions .profile .icon,.bottom .profile .icon{width:22px;height:22px}
+  .actions .primary{font-size:.94rem;padding-inline:15px}
+  .heading{margin-bottom:16px}
+  .essay h1,.prose h2,.story-title h1{text-wrap:balance}
+  .prose p,.lede,blockquote{text-wrap:pretty}
+  header a,.menu summary,.project,.actions a,.bottom a,.post,button{
+    -webkit-tap-highlight-color:#9364db22
+  }
+  :is(header a,.menu summary,.actions a,.bottom a,.post,button):active{opacity:.7}
+  .project:active h3{color:var(--link)}
+  .project:active .cover{box-shadow:0 2px 0 var(--link)}
+}
+@media(max-width:760px) and (hover:none){
+  .primary:hover,.project:hover .cover,.brand:hover img{transform:none}
+  .entry:hover:not(:has(:active,:focus-visible)) h3{color:var(--ink)}
+  .entry:hover:not(:has(:active,:focus-visible)) .cover{box-shadow:0 3px 0 #50316b29,0 8px 18px #58387a11}
+  .project:hover:not(:focus-visible) .cover::before{content:none}
+  header nav a:hover,.prose .post:hover h2{text-decoration:none}
 }
 .latest,.related{border-top:1px solid var(--line);margin-top:2rem;padding-top:1.5rem}
 .latest{display:flex;align-items:baseline;gap:8px 28px;flex-wrap:wrap;font-size:1.08rem;line-height:1.6}
@@ -865,6 +905,12 @@ footer p{color:var(--ink);text-wrap:balance}
 .story article.essay{max-width:43rem;display:block}
 .essay h1{font-size:clamp(2.25rem,5vw,3.7rem);margin:24px 0}
 .essay .byline{margin-bottom:28px}
+@media(max-width:480px){
+  .essay h1{margin:16px 0 18px}
+  .essay .byline{gap:0 16px;margin-bottom:18px}
+  .essay .byline span:first-child{flex-basis:100%}
+  .essay .byline a{min-width:44px}
+}
 .essay img{margin-bottom:32px}
 .related{display:grid;justify-items:start}
 .prose a.post{display:block;text-decoration:none;color:var(--body);margin-top:1.4rem;padding-top:1.4rem;border-top:1px solid var(--line)}
@@ -876,3 +922,6 @@ footer p{color:var(--ink);text-wrap:balance}
 .topics span{font-size:.86rem;color:var(--muted);font-variant-numeric:tabular-nums}
 .prose .topics a:hover{border-color:var(--link);color:var(--link)}
 .prose .topics a[aria-current]{border-color:var(--link);background:var(--tint);color:var(--link)}
+@media(max-width:760px){
+  .prose .topics a{min-height:44px}
+}

@@ -83,6 +83,18 @@ for (const toggle of toggles) {
 reduced.addEventListener('change', motion);
 motion();
 
+// Back can restore an entire phone page from before a change on another page.
+addEventListener('pageshow', event => {
+  if (!event.persisted || !matchMedia('(max-width: 760px)').matches) return;
+  try {
+    const night = localStorage.getItem('theme') === 'night';
+    root.classList.toggle('night', night);
+    theme.setAttribute('aria-pressed', night);
+    paused = localStorage.getItem('scenery') === 'paused';
+    motion();
+  } catch {}
+});
+
 const scene = document.querySelector('.overlook');
 if (scene) {
   const landscape = scene.querySelector('.wildlife');
@@ -227,11 +239,17 @@ if (menu) {
       menu.querySelector('summary').focus();
     }
   });
-  document.addEventListener('click', event => {
-    if (!menu.contains(event.target) || event.target.closest('a')) menu.open = false;
+  // A tap on plain text may not generate a click in mobile WebKit.
+  document.addEventListener('pointerdown', event => {
+    if (menu.open && !menu.contains(event.target)) menu.open = false;
+  });
+  menu.addEventListener('click', event => {
+    if (event.target.closest('a')) menu.open = false;
   });
   menu.addEventListener('focusout', event => {
-    if (!menu.contains(event.relatedTarget)) menu.open = false;
+    // WebKit can blur the summary without focusing the tapped link.
+    // Let the click land before closing when there is no new focus target.
+    if (event.relatedTarget && !menu.contains(event.relatedTarget)) menu.open = false;
   });
 }
 
