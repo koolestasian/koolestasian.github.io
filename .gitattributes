@@ -1,3 +1,7 @@
 * text=auto eol=lf
 *.webp binary
 *.woff2 binary
+*.png binary
+*.jpg binary
+/editor/codemirror.js linguist-generated=true
+/vendor/** linguist-generated=true

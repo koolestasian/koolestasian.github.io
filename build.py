@@ -10,6 +10,8 @@ import hashlib
 import json
 import re
 
+from writing import POST_IMAGE, VENDOR, render_body
+
 ROOT = Path(__file__).resolve().parent
 SRC, CONTENT, OUT = (ROOT / name for name in ("src", "content", "dist"))
 ORIGIN = "https://koolestasian.github.io/"
@@ -239,54 +241,32 @@ def recorded(key, labels, verdicts):
 
 
 def story(project, refs):
-    slug, text = project["slug"], project["story"]
-    blocks = []
-    old_headings = iter(x for x in GUIDE.get(slug, ()) if x not in (None, "exchange", "reproduce"))
-    for i, block in enumerate(re.split(r"\n\s*\n", text.strip())):
-        if not block:
-            continue
-        custom = re.fullmatch(r"\{\{([a-z0-9-]+)\}\}", block)
-        if custom:
-            key = custom[1]
-            if slug == "teamsim" and key == "statement":
-                event = json.loads(read(SRC / "budget.json"))["events"]["plant.offsite-budget.d"]
-                blocks.append(f"<blockquote>{escape(event)}</blockquote>")
-            else:
-                path = SRC / f"{slug}-{key}.html"
-                if not path.exists():
-                    raise ValueError(f"{slug}: no matching block {path.name}")
-                labels = {"scope": ""}
-                for name, value in project.get("details", {}).items():
-                    if not value.strip():
-                        raise ValueError(f"{slug}: fill in the {name} label.")
-                    value = value.replace("{title}", project["title"]).replace("{revision}", refs.get(slug+"Revision", ""))
-                    labels[name] = escape(value)
-                if slug == "teamsim" and key in ("exchange", "grader"):
-                    labels["recorded"] = recorded(key, labels, project["verdicts"])
-                blocks.append(Template(read(path)).substitute({**refs, **labels}))
-            continue
-        if "{{" in block or "}}" in block:
-            raise ValueError(f"{slug}: put each custom block on its own line between blank lines.")
-        tag, attrs = "p", ""
-        for prefix, element, style in [("## ", "h2", "headline" if not i else ""),
-                                       ("> ", "p", "lede"), ("Sources: ", "p", "sources")]:
-            if block.startswith(prefix):
-                tag = element
-                attrs = f' class="{style}"' if style else ""
-                block = block[len(prefix):]
-                break
-        anchor = re.match(r"\{#([\w-]+)\} ", block)
-        if tag == "h2" and i and not anchor:
-            # Legacy snapshots did not store IDs in the story.
-            if old_id := next(old_headings, None):
-                attrs += f' id="{old_id}"'
-        if anchor:
-            attrs += f' id="{anchor[1]}"'
-            block = block[anchor.end():]
-        blocks.append(f"<{tag}{attrs}>{inline(block, refs, project['title'])}</{tag}>")
+    slug = project["slug"]
+    used = []
+
+    def custom_block(key):
+        used.append(key)
+        if slug == "teamsim" and key == "statement":
+            event = json.loads(read(SRC / "budget.json"))["events"]["plant.offsite-budget.d"]
+            return f"<blockquote>{escape(event)}</blockquote>"
+        path = SRC / f"{slug}-{key}.html"
+        if not path.exists():
+            raise ValueError(f"{slug}: no matching block {path.name}")
+        labels = {"scope": ""}
+        for name, value in project.get("details", {}).items():
+            if not value.strip():
+                raise ValueError(f"{slug}: fill in the {name} label.")
+            value = value.replace("{title}", project["title"]).replace("{revision}", refs.get(slug+"Revision", ""))
+            labels[name] = escape(value)
+        if slug == "teamsim" and key in ("exchange", "grader"):
+            labels["recorded"] = recorded(key, labels, project["verdicts"])
+        return Template(read(path)).substitute({**refs, **labels})
+
+    old_headings = (x for x in GUIDE.get(slug, ()) if x not in (None, "exchange", "reproduce"))
+    blocks = [render_body(project, refs, custom_block, old_headings)]
     if slug == "teamsim":
         for key in ("statement", "exchange", "grader", "reproduce"):
-            if text.count("{{" + key + "}}") != 1:
+            if used.count(key) != 1:
                 raise ValueError("Keep {{" + key + "}} between blank lines in teamsim.")
         if not all(value.strip() for value in project["verdicts"].values()):
             raise ValueError("Fill in all teamsim verdict labels.")
@@ -419,7 +399,7 @@ def timestamp(value):
     return f'<time datetime="{value}">{day:%b} {day.day}, {day.year}</time>'
 
 
-def build(site, uploads=None):
+def build(site, uploads=None, *, draft_images=None):
     files = {name: read_bytes(SRC / name) for name in BASE}
     check_content(site)
     # Metadata, unused labels and raw prose also enter public Git history.
@@ -556,6 +536,12 @@ def build(site, uploads=None):
                 tags.append(("article:modified_time", item["updated"]))
         meta = [f'<meta property="{k}" content="{escape(v)}">' for k, v in tags]
         meta.append('<meta name="twitter:card" content="summary_large_image">')
+        if 'class="katex"' in content:
+            if "katex/katex.css" not in files:
+                files["katex/katex.css"] = read_bytes(VENDOR / "katex/katex.css")
+                for path in (VENDOR / "katex/fonts").glob("*.woff2"):
+                    files["katex/fonts/" + path.name] = read_bytes(path)
+            meta.append('<link rel="stylesheet" href="katex/katex.css">')
         if x_handle:
             meta.append(f'<meta name="twitter:creator" content="@{escape(x_handle)}">')
         if home:
@@ -681,7 +667,26 @@ def build(site, uploads=None):
     def prose(item):
         cover = image(item["cover"], item.get("alt", ""), "cover") if item.get("cover") else ""
         links = related([p for p in projects if p["slug"] in item.get("related", [])], shared["related"])
-        return cover + story(item, refs) + links
+        body = story(item, refs)
+        if "assets/posts/" in body:
+            for tag, url in Targets(item["slug"], body).links:
+                match = POST_IMAGE.fullmatch(url)
+                if not match or tag != "img":
+                    continue
+                if match[1] != item["slug"]:
+                    raise ValueError("Insert the image under this post's URL name.")
+                if url in files:
+                    continue
+                path = CONTENT / "media" / url.removeprefix("assets/")
+                if not path.exists() and draft_images:
+                    path = draft_images / match[2]
+                if not path.exists():
+                    raise ValueError(f"Missing image {match[2]}. Drop it into the post again.")
+                data = read_bytes(path)
+                if not match[2].startswith(hashlib.sha256(data).hexdigest()[:20]):
+                    raise ValueError(f"Image {match[2]} changed. Insert it again.")
+                files[url] = data
+        return cover + body + links
 
     def article(slug, title, summary, content, item=None, schema=None, *, back=None):
         back_link = f'<a class="text-link" href="{back[0]}">{back[1]}</a>' if back else ""
@@ -719,7 +724,7 @@ def build(site, uploads=None):
             bodies[post["slug"]] = prose(post)
             section = {"articleSection": topics[cid]} if cid else {}
             article(post["slug"], post["title"], post["summary"],
-                    meta(post) + prose(post) + extra, post,
+                    meta(post) + bodies[post["slug"]] + extra, post,
                     {"@type": "BlogPosting", "headline": post["title"][:110], "author": person_ref,
                      "mainEntityOfPage": origin + post["slug"] + ".html", **section, **dated(post)},
                     back=("writing.html", shared["writingNav"]))
@@ -846,7 +851,7 @@ def discovery(site, seo, origin, listing, refs, posts, bodies):
 def fingerprint(files):
     """Version stylesheet and script URLs so a deploy never pairs new pages with cached old code."""
     versions = {name: hashlib.sha256(files[name]).hexdigest()[:10]
-                for name in ("main.css", "site.js", "whistler.js", "replay.js") if name in files}
+                for name in ("main.css", "katex/katex.css", "site.js", "whistler.js", "replay.js") if name in files}
     pattern = re.compile(r'((?:href|src)=")(' + "|".join(map(re.escape, versions)) + r')(")')
     for name, data in files.items():
         if name.endswith(".html"):
@@ -876,7 +881,7 @@ def validate(files, email, origin=ORIGIN):
     pages = {}
     scripts = {source for _, source, _ in ANALYTICS.values()}
     for name, data in files.items():
-        if name.endswith((".webp", ".woff2", ".jpg")):
+        if name.endswith((".webp", ".woff2", ".jpg", ".png")):
             continue
         raw = data.decode()
         if re.search(r"(?i)stealth|@(?:gmail|outlook|yahoo)\.|c:\\users|localhost|127\.0\.0\.1|onedrive|file://|\.pdf\b|\b(?:\d{3}[-. ]|\(\d{3}\) ?)\d{3}[-. ]\d{4}\b", raw):

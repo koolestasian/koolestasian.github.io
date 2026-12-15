@@ -25,6 +25,10 @@ const read = file => fs.readFileSync(file,'utf8');
     if (page.cover) fs.rmSync('content/media/'+page.cover,{force:true});
     edited = true;
   }
+  if (fs.existsSync('content/media/posts')) {
+    for (const entry of fs.readdirSync('content/media/posts',{withFileTypes:true,recursive:true}))
+      if (entry.isFile()) fs.unlinkSync(path.join(entry.parentPath,entry.name));
+  }
   seed.pages = [];
   if (edited) {
     fs.writeFileSync('content/site.json',JSON.stringify(seed,null,2)+'\n');
@@ -61,7 +65,7 @@ async function run(browser, editor, visitor) {
     return data;
   }
   async function upload(file) {
-    await p.locator('input[type=file]').first().setInputFiles(file);  // The cover or portrait, not the share card.
+    await p.locator('.upload input[type=file]').first().setInputFiles(file);  // The cover or portrait, not the share card.
     await p.locator('canvas').waitFor();
     await p.getByLabel('Zoom').fill('160');
     await p.getByLabel('Horizontal').fill('70');
@@ -136,7 +140,8 @@ async function run(browser, editor, visitor) {
   assert(saved.seo.card && saved.seo.card !== oldCard && fs.existsSync('content/media/'+saved.seo.card));
   assert.match(saved.seo.cardKey,/^[0-9a-f]{16}$/);
   assert.equal(media.length,new Set([...originalCovers,saved.portrait,saved.projects[position].cover]).size);
-  for (const file of fs.readdirSync('content/media')) assert(!fs.readFileSync('content/media/'+file).includes(marker));
+  for (const file of fs.readdirSync('content/media',{withFileTypes:true}))
+    if (file.isFile()) assert(!fs.readFileSync('content/media/'+file.name).includes(marker));
   await v.goto(visitor);
   assert.equal(await v.innerText('.hero p'),'Intro changed once.');
   assert.equal(await v.innerText('.address a'),initial.email);
@@ -230,7 +235,8 @@ async function run(browser, editor, visitor) {
   await p.locator('summary').filter({hasText:'Google Scholar'}).click();
   profile = p.locator('#panel details[open]').last();
   await profile.getByLabel('Show publicly').check();
-  for (let i = 0; i < 4; i++) await btn('Move Google Scholar up');
+  // Move past the original profiles and the private Hugging Face profile added above.
+  for (let i = 0; i < initial.profiles.length + 1; i++) await btn('Move Google Scholar up');
   await submit();
   await v.goto(visitor);
   assert.equal(await v.locator('.actions a:not(.primary)').first().getAttribute('href'),'https://scholar.google.com/citations?user=unshared');

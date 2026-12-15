@@ -22,8 +22,13 @@ actual = {p.relative_to(dist).as_posix(): p.read_bytes() for p in dist.rglob("*"
 assert actual.keys() == expected.keys(), actual.keys() ^ expected.keys()
 for name, data in actual.items():
     assert data == expected[name], f"Stale {name}. Run python build.py."
-    if name.endswith(".webp"):
+    if name.endswith(".webp") and not build.POST_IMAGE.fullmatch(name):
         build.photo(data)
+
+figures = {p.relative_to(root / "content/media").as_posix()
+           for p in (root / "content/media/posts").rglob("*") if p.is_file()}
+assert figures == {n.removeprefix("assets/") for n in actual if build.POST_IMAGE.fullmatch(n)}, \
+    "Check for unpublished or missing post images"
 
 media = {p.name for p in (root / "content/media").glob("*.webp")}
 used = {site.get("portrait"), *(p.get("cover") for p in items)} - {"", None}
@@ -121,6 +126,41 @@ assert '<time datetime="2026-03-04">Mar 4, 2026</time>' in first and "Older post
 assert f'rel="canonical" href="{ORIGIN}writing-first.html"' in first
 until = date(2026, 3, 4).toordinal() + build.RECENT_DAYS
 assert f'class="latest" hidden data-until="{until}"' in one["index.html"].decode()
+
+# Exercise both native JS libraries on Pages even before the first technical post goes live.
+technical = post("math", "Squares", "2026-03-04")
+technical["story"] = r"""## {#examples} Examples
+
+{#intro} [Examples](#examples) for $x^2$.
+
+| x | square |
+| - | ------ |
+| 2 | 4      |
+
+~~~python
+def square(x):
+    return x*x  # {{literal}} {#intro} $x$
+~~~
+
+$$\frac{1}{2}$$
+
+![Chart](assets/work.webp "Figure & caption")
+
+<svg viewBox="0 0 10 10"><title>Chart</title><circle r="2"/></svg>
+"""
+rich = build.build(variant(pages=[technical]))
+body = rich["writing-math.html"].decode()
+for marker in ('id="examples"', 'id="intro"', 'href="#examples"', '<table>', 'class="language-python"',
+               'class="token keyword"', '{{literal}} {#intro} $x$', 'class="math inline"', 'class="katex-display"',
+               '<figcaption>Figure &amp; caption</figcaption>', '<title>Chart</title>', 'katex/katex.css?v='):
+    assert marker in body, marker
+assert b'katex/katex.css' not in rich["index.html"]
+fonts = re.findall(r"url\((fonts/[^)]+)\)", rich["katex/katex.css"].decode())
+assert fonts and all("katex/" + font in rich for font in fonts)
+assert b'Figure &amp;amp; caption' in rich["feed.xml"]
+refused(variant(pages=[dict(technical, story="Examples\n\n{{missing}}")]), "no matching block")
+refused(variant(pages=[dict(technical, story=r"$\unknowncommand$")]), "Check your equation")
+print("Passed Markdown, anchors, Prism, KaTeX, local fonts, figures, SVG and Atom checks.")
 
 # Several posts, one with a long title: newest first, older links chain, text escaped.
 long_title = "A long title with <markup> & " + "many words " * 20
@@ -239,20 +279,25 @@ class Head(HTMLParser):
         super().__init__()
         self.meta, self.links, self.ld, self.title, self.text = {}, {}, [], "", []
         self._in = None
+        self.in_head = False
         self.feed(html)
 
     def handle_starttag(self, tag, attrs):
         a = dict(attrs)
-        if tag == "meta" and (a.get("property") or a.get("name")):
+        if tag == "head":
+            self.in_head = True
+        elif tag == "meta" and (a.get("property") or a.get("name")):
             key = a.get("property") or a.get("name")
             assert key not in self.meta, f"duplicate meta {key}"
             self.meta[key] = a.get("content", "")
         elif tag == "link" and a.get("rel"):
             self.links.setdefault(a["rel"], []).append(a.get("href"))
-        elif tag in ("title", "script", "style"):
+        elif tag in ("script", "style") or tag == "title" and self.in_head:
             self._in = (tag, a.get("type"))
 
     def handle_endtag(self, tag):
+        if tag == "head":
+            self.in_head = False
         if self._in and tag == self._in[0]:
             self._in = None
 
@@ -357,7 +402,7 @@ discovery_checks(actual, site, "site")
 hidden_path = root / ".local" / "hidden.json"
 for draft in json.loads(hidden_path.read_text(encoding="utf-8")) if hidden_path.exists() else []:
     for name, data in actual.items():
-        if not name.endswith((".webp", ".jpg", ".woff2")) and draft.get("slug"):
+        if not name.endswith((".webp", ".jpg", ".woff2", ".png")) and draft.get("slug"):
             assert draft["slug"] + ".html" not in data.decode(), f"Draft {draft['slug']} leaks into {name}"
 # Automatic share cards must show the current title, summary, palette and domain.
 cards = {p.name for p in (root / "content/media").glob("*.card.jpg")}

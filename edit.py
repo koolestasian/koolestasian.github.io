@@ -21,6 +21,7 @@ import webbrowser
 
 from html.parser import HTMLParser
 import re
+from writing import POST_IMAGE, VENDOR, clean_image
 
 from build import (
     ROOT, CONTENT, GUIDE, MEDIA, ORIGIN, build, check_slug, load, photo, read, upgrade, write_output,
@@ -28,12 +29,14 @@ from build import (
 )
 
 LOCAL = ROOT / ".local"
+DRAFT_IMAGES = LOCAL / "post-images"
 ARCHIVE = LOCAL / "hidden.json"
 PROFILES = LOCAL / "profiles.json"
 EVIDENCE = CONTENT / "evidence.json"
 UNDO = LOCAL / "undo.json"
 SITE = CONTENT / "site.json"
 TOKEN = secrets.token_hex(24)
+STYLE_NONCE = secrets.token_hex(24)
 LOCK = threading.Lock()
 PREFIX = "data:image/webp;base64,"
 JPEG = "data:image/jpeg;base64,"
@@ -114,6 +117,18 @@ def clean_crop(value):
     raise ValueError("Please choose a JPEG, PNG or WebP and crop it again.")
 
 
+def upload_image(payload):
+    slug = payload["slug"]
+    check_slug(slug)
+    if not slug.startswith("writing-"):
+        raise ValueError("Give the post a writing- URL name first.")
+    raw = base64.b64decode(payload["data"], validate=True)
+    data, extension = clean_image(raw, payload.get("svg"))
+    name = digest(data)[:20] + "." + extension
+    replace(DRAFT_IMAGES / name, data)
+    return {"url": f"assets/posts/{slug}/{name}"}
+
+
 def state():
     site = load()
     for obj, field in pictures(site):
@@ -149,8 +164,11 @@ def prepare(model):
             data = valid(base64.b64decode(value[len(prefix):], validate=True))
             obj[field] = digest(data)[:20] + suffix
             uploads[obj[field]] = data
-    generated = build(site, uploads)
+    generated = build(site, uploads, draft_images=DRAFT_IMAGES)
     paths = {CONTENT / "media" / key: data for key, data in uploads.items()}
+    for url, data in generated.items():
+        if POST_IMAGE.fullmatch(url):
+            paths[CONTENT / "media" / url.removeprefix("assets/")] = data
     used = {"writing"}
     for p in entries(site):
         if any(key in p for key in ("draftPin", "wasFeatured", "position", "locked", "references")):
@@ -318,6 +336,11 @@ def change(action, payload):
 
     new, files = prepare(model)
     old, _ = prepare(current)
+    # Hiding a published post or deleting an image must also work on a fresh checkout.
+    # Keep the bytes outside Git for draft previews and undo before removing public copies.
+    for path in old.keys() - new.keys():
+        if path.is_relative_to(CONTENT / "media" / "posts"):
+            replace(DRAFT_IMAGES / path.name, old[path])
     # Only remove previously managed stories/crops. Refuse to overwrite unrelated files.
     previous = {}
     for path in set(old) | set(new) | {UNDO}:
@@ -356,7 +379,8 @@ STUDIO = LOCAL / "studio.json"
 
 def code_version():
     """Changes whenever the studio's own code does, so the desktop launcher restarts a stale studio."""
-    files = [ROOT / "edit.py", ROOT / "build.py", *sorted((ROOT / "editor").glob("*.*"))]
+    files = [ROOT / "edit.py", ROOT / "build.py", ROOT / "writing.py", VENDOR / "typeset.js",
+             *sorted((ROOT / "editor").glob("*.*"))]
     return digest(b"".join(path.read_bytes() for path in files))[:16]
 
 
@@ -475,6 +499,7 @@ class Handler(BaseHTTPRequestHandler):
         if self.server.editor:
             self.send_header("Content-Security-Policy",
                 f"default-src 'self'; img-src 'self' data: blob: {preview}; frame-src {preview}; "
+                f"style-src 'self' 'nonce-{STYLE_NONCE}'; "
                 "frame-ancestors 'none'; base-uri 'none'; form-action 'none'")
         self.end_headers()
         self.wfile.write(data)
@@ -490,9 +515,12 @@ class Handler(BaseHTTPRequestHandler):
                 data = CARD_ART[key].read_bytes()
                 kind = "font/woff2" if key.endswith(".woff2") else "image/webp"
                 return self.send(data, kind)
-            if key not in ("index.html", "editor.css", "editor.js"):
+            if key not in ("index.html", "editor.css", "editor.js", "codemirror.js"):
                 return self.send_error(404)
-            data = read(ROOT / "editor" / key).replace("@TOKEN@", TOKEN).replace("@PREVIEW@", preview).encode()
+            data = read(ROOT / "editor" / key)
+            if key == "index.html":
+                data = data.replace("@TOKEN@", TOKEN).replace("@PREVIEW@", preview).replace("@STYLE@", STYLE_NONCE)
+            data = data.encode()
         else:
             prefix, expires, files = visitor.snapshot
             if prefix and key.startswith(prefix) and time.monotonic() < expires:
@@ -516,15 +544,18 @@ class Handler(BaseHTTPRequestHandler):
         self.send(data, kind or mimetypes.guess_type(key)[0] or "application/octet-stream")
 
     def do_POST(self):
-        if (not self.server.editor or self.path not in ("/load", "/save", "/undo", "/preview", "/changes", "/publish", "/quit")
+        if (not self.server.editor or self.path not in ("/load", "/save", "/undo", "/preview", "/changes", "/publish", "/quit", "/image")
                 or self.headers.get("Host") != self.server.host
                 or self.headers.get("Origin") != "http://" + self.server.host
                 or self.headers.get("X-Editor") != TOKEN):
             return self.send_error(403)
         try:
             size = int(self.headers["Content-Length"])
-            if not 0 < size <= 32_000_000:
-                raise ValueError("This edit exceeds 32 MB. Reduce image sizes.")
+            if size <= 0:
+                raise ValueError("Expected a request body.")
+            # Only save and preview carry post bodies. Their length is unrestricted.
+            if self.path not in ("/save", "/preview") and size > 32_000_000:
+                raise ValueError("This request exceeds 32 MB.")
             payload = json.loads(self.rfile.read(size))
             if self.path == "/quit":
                 with LOCK:  # Never stop in the middle of a save or publish.
@@ -537,6 +568,8 @@ class Handler(BaseHTTPRequestHandler):
                     result = response(state(), visitor.files)
                 elif self.path == "/preview":
                     result = private_preview(payload)
+                elif self.path == "/image":
+                    result = upload_image(payload)
                 elif self.path == "/changes":
                     result = pending_changes()
                 elif self.path == "/publish":

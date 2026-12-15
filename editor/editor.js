@@ -49,6 +49,14 @@ const urlLabel = item => item?.direct ? item.link || 'Direct link' : pagePath(it
 let night = false, previewPath = '/', previewPrefix = '', seen = {path:'', y:0};
 const fileOf = path => (path.split('#')[0] || '/').replace(/\/index\.html$/,'/');
 function renderPreview(keep = false) {
+  const select = $('#page');
+  select.querySelector('[data-draft]')?.remove();
+  if (editing && privateItem(editing) && editing.kind === 'post' && editing.slug) {
+    const option = new Option('Draft · '+editing.title,pagePath(editing));
+    option.dataset.draft = '';
+    select.add(option);
+  }
+  select.value = previewPath;
   const [file, anchor] = previewPath.split('#');
   // A live refresh of the same page returns to where the visitor had scrolled.
   const y = keep && seen.path === fileOf(previewPath) ? seen.y : 0;
@@ -92,12 +100,17 @@ function schedulePreview(delay = 350) {
 function draftModel(item) {
   const draft = structuredClone(model);
   if (item && model.hidden.includes(item)) {
+    const copy = draft.hidden[model.hidden.indexOf(item)];
     if (item.kind === 'philosophy' && !item.standalone && !site.pages.some(p=>p.kind === 'about')) {
       const about = draft.hidden.find(p=>p.kind === 'about');
       if (!about) throw Error('Start an About page before previewing Philosophy.');
       include(draft,about);
     }
-    include(draft,draft.hidden.find(p=>p.slug === item.slug && p.kind === item.kind));
+    if (copy.kind === 'post') {
+      copy.published ||= new Date().toISOString().slice(0,10);
+      copy.summary ||= copy.title;
+    }
+    include(draft,copy);
   }
   return draft;
 }
@@ -150,7 +163,8 @@ async function previewEdit(item) {
 }
 const box = $('.frame');
 function fit() {
-  const width = box.classList.contains('mobile') ? box.clientWidth : Math.max(1280,box.clientWidth);
+  const width = box.classList.contains('mobile') || editing?.kind === 'post'
+    ? box.clientWidth : Math.max(1280,box.clientWidth);
   const scale = box.clientWidth / width;
   frame.style.width = width + 'px';
   frame.style.height = Math.ceil(box.clientHeight / scale) + 'px';
@@ -205,6 +219,10 @@ async function request(route) {
     $('#undo').textContent = 'Undo save';
     pages();
     showPage(editing && !privateItem(editing) ? pagePath(editing) : path);
+    if (editing?.kind === 'post' && privateItem(editing)) {
+      previewPath = pagePath(editing);
+      schedulePreview(0);
+    }
     draw();
   } catch (e) {
     message(e.message);
@@ -1159,6 +1177,81 @@ function categoryList() {
 }
 const itemNoun = p => !isPage(p) ? 'project' : p.kind === 'post' ? 'post' : 'page';
 
+let bodyView;
+function postBody(post) {
+  const wrap = el('div','','post-body');
+  const tools = el('div','','insert');
+  const host = el('div');
+  const help = 'Drop or paste an image here. Edit the alt text and add a caption between the quotes.';
+  const note = el('small',help);
+  note.setAttribute('role','status');
+  wrap.append(el('strong','Post body'),tools,host,note);
+  panel.append(wrap);
+
+  function insert(block, placeholder) {
+    const {state} = view;
+    const {from,to} = state.selection.main;
+    const before = state.sliceDoc(Math.max(0,from-2),from);
+    const after = state.sliceDoc(to,to+2);
+    const start = before ? '\n'.repeat(2 - before.match(/\n*$/)[0].length) : '';
+    const end = after ? '\n'.repeat(2 - after.match(/^\n*/)[0].length) : '';
+    const anchor = from + start.length + block.indexOf(placeholder);
+    view.dispatch({changes:{from,to,insert:start+block+end},
+      selection:{anchor,head:anchor+placeholder.length},scrollIntoView:true});
+    view.focus();
+  }
+  async function images(files) {
+    if (!post.slug) return message('Enter a post title or URL name before adding an image.');
+    // Keep the target selection stable until all files have been validated.
+    $('main').inert = true;
+    pending = true;
+    note.textContent = 'Preparing images…';
+    try {
+      const links = [];
+      for (const file of files) {
+        if (file.size > 8_000_000) throw Error('Choose an image up to 8 MB.');
+        const data = await new Promise((resolve,reject)=>{
+          const reader = new FileReader();
+          reader.onload = () => resolve(reader.result.split(',')[1]);
+          reader.onerror = () => reject(Error('Could not read that file.'));
+          reader.readAsDataURL(file);
+        });
+        const svg = file.type === 'image/svg+xml' || /\.svg$/i.test(file.name);
+        const {url} = await call('image',{slug:post.slug,data,svg});
+        links.push('![Describe the image]('+url+' "")');
+      }
+      insert(links.join('\n\n'),'Describe the image');
+    } catch (error) {
+      message(error.message);
+    } finally {
+      note.textContent = help;
+      pending = false;
+      $('main').inert = false;
+      view.focus();
+    }
+  }
+  const view = bodyView = codemirror.mount(host,post.story, text => {
+    post.story = text;
+    previewPath = pagePath(post);
+    $('#page').value = previewPath;
+    changed();
+  },images);
+  const file = el('input');
+  file.type = 'file';
+  file.accept = 'image/jpeg,image/png,image/webp,image/svg+xml';
+  file.multiple = true;
+  file.hidden = true;
+  file.onchange = () => {
+    if (file.files.length) images(Array.from(file.files));
+    file.value = '';
+  };
+  tools.append(button('Table',()=>insert('| Column | Value |\n| --- | ---: |\n| Item | 1 |','Column')),
+    button('Code',()=>insert('~~~python\nprint("Hello")\n~~~','print("Hello")')),
+    button('Math',()=>insert('$$\nE = mc^2\n$$','E = mc^2')),
+    button('Image',()=>file.click()), file);
+  wrap.append(el('small','Markdown · Use $…$ for inline math, ## {#id} for sections, and trusted HTML or SVG for diagrams.'));
+}
+
 function itemForm() {
   const p = editing;
   const hidden = privateItem(p);
@@ -1172,7 +1265,19 @@ function itemForm() {
     locked ? 'Saved URLs are fixed to protect shared links.' : 'Lowercase words and hyphens. The URL locks on first inclusion.');
   slug.readOnly = Boolean(locked || (p.kind && p.kind !== 'post'));
   const url = el('small','','url');
-  const refreshURL = () => {url.textContent = p.direct ? urlLabel(p) : new URL(pagePath(p),model.origin).href;};
+  let previousSlug = p.slug;
+  const refreshURL = () => {
+    url.textContent = p.direct ? urlLabel(p) : new URL(pagePath(p),model.origin).href;
+    if (bodyView && p.slug) {
+      previewPath = pagePath(p);
+      const prefix = 'assets/posts/'+previousSlug+'/';
+      if (previousSlug && p.story.includes(prefix)) {
+        bodyView.dispatch({changes:{from:0,to:bodyView.state.doc.length,
+          insert:p.story.replaceAll(prefix,'assets/posts/'+p.slug+'/')}});
+      }
+      previousSlug = p.slug;
+    }
+  };
   refreshURL();
   panel.append(url);
   let auto = !p.slug && !slug.readOnly;
@@ -1235,8 +1340,9 @@ function itemForm() {
     }
   }
   const populate = [];
-  if (!p.direct) {
-    const story = field(p,'story',p.kind==='post'?'Post body':'Story',12,
+  if (p.kind === 'post') postBody(p);
+  else if (!p.direct) {
+    const story = field(p,'story','Story',12,
       'Blank lines separate paragraphs. Use ## Heading, *emphasis* or [label](https://…). Preserve {{blocks}} and {#section} links.');
     story.addEventListener('input',()=>populate.forEach(fn=>fn()));
   }
@@ -1296,6 +1402,10 @@ function itemForm() {
   },'danger remove'));
 }
 function draw() {
+  bodyView?.destroy();
+  bodyView = null;
+  $('main').classList.toggle('writing',editing?.kind === 'post');
+  fit();
   const tabs = {Home:home,Projects:list,Writing:writing,Pages:pageList,Profile:profile,Site:settings};
   $('#tabs').replaceChildren();
   for (const name of Object.keys(tabs)) {

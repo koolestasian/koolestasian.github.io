@@ -6,18 +6,19 @@ Each project can have a story page with its evidence attached: a pinned source c
 
 ## How it works
 
-- `build.py` is a static site generator written with the Python standard library. It renders `content/` through the templates in `src/`, validates every page, link and asset, and writes `dist/`.
+- `build.py` is a Python static site generator. It renders `content/` through the templates in `src/`, validates every page, link and asset, and writes `dist/`.
 - `content/site.json` holds settings, profiles, pages and projects in display order. `content/<slug>.story.txt` holds the prose. `content/evidence.json` pins the linked repositories.
 - Day and night Seattle scenes, light and dark themes, and layouts that adapt down to phone width. No frameworks, cookies or third-party requests unless cookie-free analytics is switched on in Studio. DM Sans is self-hosted.
 - Each page gets its own title, description, canonical URL, JSON-LD and a 1200×630 share card drawn in Studio from the site's artwork. The build also writes `sitemap.xml`, `robots.txt`, `llms.txt` and, once there are posts, an Atom feed.
 - On every push to `main`, the [Pages workflow](https://github.com/koolestasian/koolestasian.github.io/actions/workflows/pages.yml) builds, runs `tests/check.py` and publishes `dist/`.
 
 ```
+python -m pip install -r requirements.txt
 python build.py          # build dist/
 python tests/check.py    # validate the build (offline)
 ```
 
-Requires Python 3.12+.
+Requires Python 3.12+. Install the dependencies with the Python interpreter that runs Studio.
 
 ## Editing the site
 
@@ -31,12 +32,26 @@ Requires Python 3.12+.
 
 Code changes (`src/`, `build.py`, the studio) go through a normal commit. Run `python tests/fresh.py --staged` first to confirm the staged files build to the same output.
 
+## Writing technical posts
+
+Open **Writing → + New post** and give the post a title. The CodeMirror pane edits Markdown directly. The other pane runs the same build as Pages. A draft preview substitutes the title for an empty summary and today's date for an empty publication date. Fill in both before inclusion.
+
+- Use **Table**, **Code** or **Math** to insert a starter block. Use a language after the opening fence, such as `python`, `js`, `rust` or `sql`. Unrecognized languages display as escaped code.
+- Use `$x^2$` in a sentence or `$$` on separate lines around a display equation. Escape a literal dollar sign as `\$`.
+- Paste or drop a PNG, JPEG, WebP or standalone static SVG into **Post body**, or use **Image**. The upload limit is 8 MB per image and 24 megapixels for raster images. Studio strips raster metadata. Replace the selected alt text and put an optional caption between the quotes. A standalone image becomes a figure.
+- Each upload starts in `.local/post-images/`. On save, Studio copies referenced images of included posts to `content/media/posts/<slug>/`. The site and Atom feed use `assets/posts/<slug>/`. Keep the local cache for drafts and undo.
+- Use `## {#results} Results` or `{#results} Paragraph` and link with `[Results](#results)`. Existing `{{block}}` includes stay on their own between blank lines. A single opening line starting with `> ` (also after a headline) retains the original lead styling. Subsequent quotes use Markdown blockquotes.
+- Raw HTML and inline SVG pass through to the preview, site and feed. Only paste markup you trust. Use a fenced code block when showing markup as an example. Use a `viewBox` and `currentColor` for diagrams that adapt to the page width and theme.
+
+`writing.py` parses Markdown with markdown-it-py and the dollar-math plugin. Prism and KaTeX run at build time in MiniRacer. Only pages with equations load the self-hosted KaTeX stylesheet. Node is needed for browser tests and for changing the bundled libraries. To regenerate them, run `pnpm install --frozen-lockfile --ignore-scripts` and `pnpm run bundle` with Node 24 and pnpm 11. Include the generated `editor/codemirror.js`, `vendor/` and lockfile in code changes. Third-party notices are in `vendor/LICENSES.txt`.
+
 ## Tests
 
 | Command | Checks |
 | --- | --- |
 | `python tests/check.py` | Built pages, links and assets |
 | `python tests/fresh.py` | A clean build of tracked files matches `dist/` (`--staged` for the index, `--editor` for studio edits in a disposable copy) |
+| `python tests/fresh.py --writing` | Existing posts and a temporary technical post in Chrome with Playwright, including uploads, feed, preview, themes, staged build and undo |
 | `python tests/publish.py` | Publish against a disposable repo and a local stand-in for GitHub |
 | `python tests/launch.py` | The desktop launcher |
 | `node tests/site.cjs` | Browser checks against the running preview (needs Playwright and Chrome; set `AXE_PATH` for accessibility scans) |

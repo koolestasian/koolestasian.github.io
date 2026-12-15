@@ -124,3 +124,23 @@ summary .grip{min-height:32px;vertical-align:middle}
 #panel .adder{justify-content:flex-start;flex-wrap:nowrap;margin-top:12px}
 #panel .adder input{flex:1;min-width:0;width:auto;margin:0}
 #panel .adder button{min-height:44px}
+@media(min-width:851px){
+  main.writing .tools{position:relative}
+  main.writing{grid-template-columns:clamp(410px,42vw,740px) minmax(0,1fr)}
+}
+.post-body{font-size:14px;margin:20px 0}
+.post-body strong{font-weight:600}
+.post-body input[hidden]{display:none}
+.post-body .insert{display:flex;gap:4px;flex-wrap:wrap;background:#f6f4fa;border:1px solid #cfc9db;border-bottom:0;border-radius:10px 10px 0 0;padding:5px;margin-top:6px}
+.post-body button{font-size:13px;padding:7px 10px;background:transparent;border:0;color:var(--purple);border-radius:6px}
+.post-body button:hover{background:#eae2fa}
+.post-body .cm-editor{height:clamp(300px,52dvh,660px);border:1px solid #cfc9db;border-radius:0 0 10px 10px}
+.post-body .cm-editor.cm-focused{outline:2px solid var(--purple);outline-offset:-1px}
+.post-body .cm-scroller{font:14px/1.65 Consolas,monospace;overflow:auto}
+.post-body .cm-content{padding:14px 10px;caret-color:var(--purple)}
+.post-body .cm-content:focus-visible{outline:none}
+.post-body small{font-size:13px}
+@media(max-width:480px){
+  .post-body button{padding:9px}
+  .post-body .cm-scroller{font-size:16px}
+}

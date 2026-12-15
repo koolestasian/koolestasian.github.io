@@ -1,0 +1,14 @@
+{
+	"private": true,
+	"scripts": {"bundle": "node tools/bundle.mjs"},
+	"devDependencies": {
+		"codemirror": "6.0.2",
+		"@codemirror/lang-markdown": "6.5.3",
+		"@codemirror/view": "6.44.3",
+		"@codemirror/commands": "6.11.2",
+		"@lezer/markdown": "1.8.3",
+		"prismjs": "1.30.0",
+		"katex": "0.19.1",
+		"esbuild": "0.28.2"
+	}
+}

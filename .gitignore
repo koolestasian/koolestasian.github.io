@@ -4,10 +4,17 @@
 !/.gitattributes
 !/build.py
 !/edit.py
+!/writing.py
+!/requirements.txt
+!/package.json
+!/pnpm-lock.yaml
+!/tools/
+!/vendor/
 !/editor/
 /editor/*
 !/editor/index.html
 !/editor/editor.js
+!/editor/codemirror.js
 !/editor/editor.css
 !/editor/studio.ico
 !/content/
@@ -19,6 +26,7 @@
 /content/media/*
 !/content/media/*.crop.webp
 !/content/media/*.card.jpg
+!/content/media/posts/
 !/README.md
 !/.github/
 /.github/*
@@ -61,3 +69,4 @@
 !/tests/fresh.py
 !/tests/publish.py
 !/tests/launch.py
+!/tests/writing.cjs

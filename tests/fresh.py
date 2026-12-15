@@ -36,7 +36,9 @@ def copy_sources(dest, staged=False):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--staged", action="store_true", help="Check exactly the Git index")
-    parser.add_argument("--editor", action="store_true", help="Run destructive editing tests only in a temporary repo")
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--editor", action="store_true", help="Run destructive editing tests only in a temporary repo")
+    mode.add_argument("--writing", action="store_true", help="Test rich posts and image uploads in a temporary copy")
     args = parser.parse_args()
     with TemporaryDirectory() as tmp:
         dest = Path(tmp).resolve()
@@ -52,9 +54,20 @@ if __name__ == "__main__":
             raise SystemExit("Git copy differs from dist/ in " + ", ".join(names[:8]) +
                              ". Rebuild and check for missing or unstaged files.")
         print("Fresh Git copy matches dist/ byte for byte.", flush=True)
-        if args.editor:
+        if args.editor or args.writing:
             import os
             run(dest, "git", "init", "-q")
             run(dest, "git", "add", "-A")
+        if args.writing:
+            from publish import Studio, free_pair
+            port = free_pair()
+            studio = Studio(dest, port)
+            try:
+                subprocess.run(["node", "tests/writing.cjs", str(port)], cwd=dest, check=True,
+                               env={**os.environ, "TEST_COPY": str(dest), "PYTHON": sys.executable})
+            finally:
+                studio.proc.terminate()
+                studio.proc.wait()
+        if args.editor:
             subprocess.run(["node", "tests/editor.cjs"], cwd=dest, check=True,
                            env={**os.environ, "TEST_COPY": str(dest), "PYTHON": sys.executable})

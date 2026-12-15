@@ -922,6 +922,39 @@ footer p{color:var(--ink);text-wrap:balance}
   .essay .byline a{min-width:44px}
 }
 .essay img{margin-bottom:32px}
+/* Article Markdown shares the site's palette, type scale and reading measure. */
+.essay .prose{overflow-wrap:anywhere}
+.prose hr{border:0;border-top:1px solid var(--line);width:24%;margin:2.5em auto}
+.prose hr+h2{margin-top:0}
+.essay .prose h3{margin:1.7em 0 .55em;color:var(--ink)}
+.essay .prose :is(ul,ol){padding-inline-start:1.4em}
+.essay .prose li+li{margin-top:.35em}
+.essay .prose li::marker{color:var(--accent)}
+.essay blockquote{background:none;border-left:3px solid var(--line);padding:.1em 0 .1em 1.2em;font-weight:450;margin:1.6em 0}
+.prose .table-scroll,.prose .math.block{max-width:100%;overflow-x:auto}
+.prose .math.block{display:block;padding:0}
+.prose .table-scroll{margin:1.6em 0}
+.prose .table-scroll table{margin:0;text-align:left;font-size:clamp(.88rem,2vw,1rem);overflow-wrap:normal}
+.prose .table-scroll :is(td,th){padding:.65em .85em;vertical-align:top}
+.prose .table-scroll th{background:var(--tint);font-weight:650;color:var(--ink)}
+.essay .prose figure{margin:1.8em 0}
+.essay .prose img:not(.cover),.essay .prose svg:not(.katex svg){max-width:100%;height:auto;margin:0}
+.essay .prose :is(figure img,figure svg,svg:only-child):not(.katex *){display:block;margin-inline:auto}
+.essay .prose figcaption{margin-top:.75em;text-align:center;color:var(--muted);font-size:.91rem;line-height:1.5}
+.essay .prose :not(pre)>code{background:var(--tint);padding:.12em .32em;border-radius:.3em;font-size:.86em}
+.prose pre:has(>code){white-space:pre;overflow:auto;max-width:100%;padding:1.2em 1.35em;
+  background:color-mix(in srgb,var(--tint) 64%,var(--paper));border:1px solid var(--line);
+  margin:1.6em 0;color:var(--ink);tab-size:4;letter-spacing:0}
+.prose pre>code{font:inherit;line-height:1.65}
+.prose pre .token:is(.comment,.prolog,.punctuation){color:var(--muted)}
+.prose pre .token:is(.keyword,.tag,.selector,.operator){color:var(--accent)}
+.prose pre .token:is(.string,.attr-value,.inserted){color:var(--good)}
+.prose pre .token:is(.number,.boolean,.constant,.deleted){color:var(--bad)}
+.prose pre .token:is(.function,.builtin,.class-name,.attr-name){color:var(--warn)}
+.prose .math{color:var(--ink);letter-spacing:normal;overflow-wrap:normal}
+.prose .math.inline{display:inline-block;max-width:100%;overflow-x:auto;vertical-align:middle}
+.prose .math .katex{font-size:1.08em}
+.prose .katex-display{margin:.35em 0;padding:.35em 0;width:max-content;min-width:100%}
 .related{display:grid;justify-items:start}
 .prose a.post{display:block;text-decoration:none;color:var(--body);margin-top:1.4rem;padding-top:1.4rem;border-top:1px solid var(--line)}
 .prose .post h2{margin:.3em 0;font-size:1.45rem;color:var(--link)}
