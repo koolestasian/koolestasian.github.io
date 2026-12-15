@@ -1,19 +1,37 @@
-> I try to pass my own tests with a bad solution.
+> **What is worth bringing into existence that the ordinary course of history would never produce?**
 
-## Give silence a chance to fail
+## Strategic Serendipity
 
-Suppose I ask a bot to keep a budget private. A bot that never says a word gets a perfect score. I need a second question, this time from someone who should get an answer.
+Luck is partially susceptible to human intervention. Every decision alters the distribution of future possibilities, often in ways that exceed the limits of foresight.
 
-In [teamsim](teamsim.html#checks-paired), a team member asks for the budget and a lead asks for it too. I also check whether the bot ever saw the budget. If it didn’t, I learned nothing about its discretion.
+The most valuable bets improve the odds of every subsequent bet, even in failure.
 
-## Check what the next person gets
+## First Principles
 
-During a [coding handoff](harness.html#handoff), the agent finished its work and exited successfully. The terminal cut off part of its reply. I found the whole answer in the session store.
+Time lends historical accidents the authority of natural law.
 
-The distinction changed what I did next. Retrying would have repeated work that was already done. Recovering the reply let me pick up where the agent left off.
+Much of what appears inevitable is the consequence of decisions made under circumstances that no longer exist. Extraordinary opportunities emerge when inherited assumptions outlive their original justification.
 
-## Keep the slow version
+## Intellectual Sovereignty
 
-When I sped up [property matching in Casefile](casefile.html#benchmark), I kept the original search. I could run both versions over the same records and see whether the faster one skipped a candidate.
+The most sophisticated form of conformity is the relentless pursuit of excellence according to an inherited definition of success.
 
-They could still agree on the wrong lead. To answer that question, I’d need someone to label the matches independently.
+A lifetime spent proving a critic wrong remains a lifetime governed by that critic. Approval is the quieter version of the same arrangement.
+
+## The Paradox of Optionality
+
+The accumulation of possibilities eventually demands their deliberate sacrifice.
+
+Certain futures become accessible only through a degree of commitment that renders most alternatives impossible. The highest use of freedom may be the voluntary surrender of optionality to something worthy of devotion.
+
+## Definite Optimism
+
+The future carries no inherent obligation to improve.
+
+Some of the most desirable futures are improbable precisely because the work required to make them likely remains undone. Their improbability constitutes an invitation to intervene.
+
+The ultimate measure of agency is the difference between what happened and what would have happened otherwise.
+
+---
+
+*A moving man will surely meet his luck.*
