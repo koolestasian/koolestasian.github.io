@@ -10,6 +10,6 @@ That raised a harder question. What if the decision happened in a channel the pe
 
 I build models of how people make decisions. I’m interested in what someone might choose if one part of their situation changed, and how well those predictions hold up against real choices.
 
-I also build environments for training AI agents and write tests for what they do there. I keep [notes on the experiments](writing.html), including the ones where I find a problem in the test itself.
+I also build environments for training AI agents and write tests for what they do there. I keep notes on the experiments, including the ones where I find a problem in the test itself.
 
 You can reach me at [khanh03@uw.edu](mailto:khanh03@uw.edu).

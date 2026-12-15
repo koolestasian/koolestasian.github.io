@@ -1,0 +1,45 @@
+At 1:30 on a Monday afternoon, my inbox lit up with a rapid-fire barrage of Gradescope notifications. I had submitted regrade requests on a software engineering exam hoping to recover a few points. Instead, the regrade backfired spectacularly. On one question, the grader knocked my score all the way down to zero, lecturing me that my answer didn't parse right before writing, "I'm reducinsg this to 0." On another, the verdict was even blunter: "This indicates that you do not understand the concept even now."
+
+Two hours later, another email landed. This time a rejection from Dubhacks NEXT, a startup incubator I had interviewed for. The note was warm in that uniquely disorienting way rejections can be: it praised how clearly I love to build and highlighted my willingness to push through hard challenges, right before telling me they couldn't offer me a spot this cycle. Stack that onto getting turned down by CSeed, another campus venture group the quarter before, and you get the kind of Monday that makes even a stubborn optimist stare at the ceiling for a while.
+
+There is a temptation, in tech and university culture especially, to immediately alchemize days like this into LinkedIn-ready lessons before the bruise has even surfaced. I don't want to do that. Sometimes a bad day is just a bad day. Still, if you sit inside the wreckage long enough without flinching, failure starts to reveal a strange architecture underneath it.
+
+---
+
+## I. The Comedy of the Absurd
+
+Albert Camus had a name for the exact texture of an afternoon like this: the Absurd. We usually imagine the Absurd as something grand and existential: staring into a silent cosmos, demanding meaning from an indifferent universe. In practice, it shows up in much smaller, funnier rooms. It is the friction between our deep human craving for meritocratic fairness and a world that hands out verdicts through tired, noisy, arbitrary human filters.
+
+When someone zeroes out your exam question over syntax while misspelling the word "reducing" in the very same breath, you are witnessing the quiet comedy of bureaucracy. The pain of days like today comes from the unspoken belief that external gatekeepers are calibrated thermometers, that when they hand you a number or a "no," they have somehow measured your actual temperature.
+
+Epictetus, who spent his early life as a slave before becoming one of the sharpest Stoic philosophers in antiquity, built his entire ethics on drawing a single, unforgiving line. On one side sits everything inside your agency: your curiosity, your judgment, your craft, the rigor you bring to your work. On the other side sits everything outside it: grades, admissions committees, prestige, and the mood of whoever is reading your submission at 1:30 PM. Suffering turns into despair only when you let the second column dictate the truth of the first.
+
+There is also a structural quirk of institutions that nobody tells you until you bump into it head-first: committees almost always optimize for legibility over depth. Student-run incubators, grant panels, and grading rubrics all face the same constraint, they have to evaluate dozens of people quickly and defend their choices to peers. Messier, harder, first-principles work looks jagged and unfinished right up until the moment it breaks open. A rejection from a committee is rarely a referendum on your ceiling. More often, it is just a measurement of how neatly you fit their stencil on one particular afternoon.
+
+---
+
+## II. Spite Is Elite Rocket Fuel, and a Terrible Compass
+
+If I am being completely honest, my first emotional reflex after reading those emails wasn't Stoic serenity. It was pure, unfiltered pettiness. *Fine. Watch me.* I know what I am capable of building, and part of me immediately wanted to succeed wildly just so the contrast would be impossible to ignore, to make the rejections look ridiculous in hindsight.
+
+On a bruised Monday night, defiant "watch me" energy is actually healthy; it is your spirit refusing to shrink down to fit someone else's small verdict. Spite is elite ignition fuel. It gets you off the mat when politeness won't.
+
+The trap comes later, when ignition fuel quietly becomes the steering wheel. Friedrich Nietzsche had a precise, devastating term for this: *ressentiment*. *Ressentiment* is a reactive form of ambition where your drive and your definition of victory stay permanently tethered to the people who slighted you.
+
+The hidden tragedy of *ressentiment* is that even if you win, you lose your sovereignty. If you spend the next three years grinding to make the clubs that passed on you or the grader who mocked your answer regret doubting you, you have accidentally promoted them to your mental board of directors. You are still performing for their gaze. You have handed them the scoreboard and made your life a long, exhausting rebuttal to a closed door.
+
+Nietzsche contrasted that reactive fire with active creation and *amor fati*, loving one's fate by turning every obstacle into raw material for a life you actually chose. Active creators build out of sheer, overflowing obsession with the problem in front of them. The real endgame is building something so undeniable that by the time it breaks through, you genuinely forget to check whether they are watching. Use the pettiness to get back up tonight. Trade it for obsession tomorrow.
+
+---
+
+## III. The Quiet Danger of Early Applause
+
+There is one more layer to rejection that only becomes visible when you step back from the sting: easy early approval is epistemically dangerous.
+
+The philosopher of science Karl Popper argued that we never genuinely get closer to truth by collecting nods of agreement; we advance only through falsification, by colliding with friction hard enough to burn away weak assumptions. When you glide into every campus track on the first try and skate through every rubric with gold stars, a subtle distortion creeps in. You start optimizing for judges instead of reality. You learn the exact phrasing that pleases panels and the safe consensus opinions that keep rubrics happy. You slowly drift away from building things that survive contact with the real world.
+
+Getting locked out of the neatly paved lanes strips away the sedative of institutional permission. Seneca wrote that fire tests gold and adversity tests strong minds. When nobody hands you a campus badge, a generous point bump, or a cozy cohort to validate your identity, only one judge remains standing in front of you: reality itself.
+
+And for all its harshness, reality is the fairest judge you will ever meet. Reality doesn't care about club politics. It doesn't get dazzled by shallow wrappers. It doesn't take five points away because it had a bad afternoon. Either the thing you built works, or it doesn't.
+
+Even Marcus Aurelius, literally the emperor of Rome, with every Stoic principle memorized, filled his private journals at night with tired, frustrated reminders about dealing with petty, ungrateful, short-sighted people. You can laugh at "reducinsg". You can feel the sting of watching doors stay shut while knowing you belong in the room. Then you have to close the inbox and get back to the work.
