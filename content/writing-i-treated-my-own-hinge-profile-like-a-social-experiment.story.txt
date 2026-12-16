@@ -1,4 +1,4 @@
-![Describe the image](assets/posts/writing-i-treated-my-own-hinge-profile-like-a-social-experiment/dbc9d8fa26b42d3d6a53.png "")
+![A fast blue lane bypasses a gridlock of paper messages squeezing through a narrow gate.](assets/posts/writing-i-treated-my-own-hinge-profile-like-a-social-experiment/dbc9d8fa26b42d3d6a53.png "")
 
 This started as a serious startup question and accidentally turned into me getting roasted by an LLM over my own dating profile.
 
@@ -24,7 +24,7 @@ Why do people happily pay thirty-two dollars a month for an app "designed to be 
 
 1. **Aspirational pursuit creates asymmetric traffic jams.** Large-scale network analyses of U.S. online dating ([Bruch & Newman, *Science Advances*](https://pmc.ncbi.nlm.nih.gov/articles/PMC6082652/)) show users systematically pursue partners roughly **25% more desirable** than themselves, while over **80%** of first messages originate from men. (And if you live here, Bruch & Newman specifically singled out **Seattle** as the most unfavorable dating climate for men in their four-city study, reaching up to a 2:1 male-to-female skew in some segments.) The top decile of profiles drowns in unanswerable inboxes while everyone else starves for reciprocation.
 
-![Describe the image](assets/posts/writing-i-treated-my-own-hinge-profile-like-a-social-experiment/7355e1f37eaf59786afa.png "")
+![Illustration of unequal attention. Many arrows point toward a few profiles at the top of one column. No measured counts are shown.](assets/posts/writing-i-treated-my-own-hinge-profile-like-a-social-experiment/7355e1f37eaf59786afa.png "")
 
 2. **Continuous browsing flips the brain into rejection mode.** Tilburg University researchers ([Pronk & Denissen, *SPPS*](https://doi.org/10.1177/1948550619866189)) showed that as people scroll through dating profiles in a session, their acceptance rate drops **27%** from the first profile to the last because repeated evaluation triggers a pessimistic "rejection mindset."
 3. **Nobody dates their stated checklist.** In a wild tie-back to my last post on digital twins, economist Ali Hortaçsu—who co-authored Amazon's [*Agentic Economic Modeling*](https://arxiv.org/abs/2510.25743) calibration paper—also co-authored the landmark *American Economic Review* paper ([*Matching and Sorting in Online Dating*](https://www.aeaweb.org/articles?id=10.1257/aer.100.1.130)) proving that explicit stated preferences barely predict who people actually message.
@@ -85,7 +85,7 @@ It did not hold back. Looking at my baseline profile through a systems lens, I w
 | **Photos #5 & #6** | Funny babushka-scarf + Barça jersey mirror selfie (with a roommate's bare foot on the couch) and sunglasses skyline shot | **0 for 6 clear face photos.** By Frame 6, nobody knew what my eyes or natural smile looked like. |
 | **Prompts 1–3** | Safe campus clichés—plus a **stray quotation mark `"`** left at the end of Prompt 3 | Screamed copy-pasted AI prompt, and I had accidentally deleted the closing questions—killing inbound commented likes. |
 
-![Describe the image](assets/posts/writing-i-treated-my-own-hinge-profile-like-a-social-experiment/2b0e7a0044a342aec035.png "")
+![My profile editor with six photo slots, a mix of selfies and outdoor photos, and written prompts below.](assets/posts/writing-i-treated-my-own-hinge-profile-like-a-social-experiment/2b0e7a0044a342aec035.png "")
 
 I needed to start Looksmaxxing and stop feeding the ranker garbage inputs.
 

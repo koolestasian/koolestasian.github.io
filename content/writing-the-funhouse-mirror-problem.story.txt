@@ -1,6 +1,6 @@
 Behavioral digital twins are AI stand-ins meant to predict what real people will buy, click, vote for, or show up to before you ever ship a product or change a price. On paper, the pitch feels inevitable. Companies burn months and six-figure budgets on slow focus groups and surveys. Spin up a few thousand simulated personas on a frontier model, run the experiment in an afternoon, and wait for scaling laws to handle whatever fidelity gap remains.
 
-![Describe the image](assets/posts/writing-the-funhouse-mirror-problem/6f13c84c865a580578c1.png "")
+![A colorful crowd faces a curved mirror that reflects nearly identical grey figures.](assets/posts/writing-the-funhouse-mirror-problem/6f13c84c865a580578c1.png "")
 
 Then I actually read the 2025–2026 empirical record.
 
@@ -46,7 +46,7 @@ In **SimBench** (Hu et al., ICLR 2026), researchers benchmarked 45 models rangin
 
 Think about why. Post-training (RLHF and instruction tuning) exists to make a model polite, helpful, internally consistent, and aligned with consensus. Human populations are none of those things. The exact optimization pressure that makes frontier chat models great assistants actively crushes pluralistic human distributions.
 
-![Describe the image](assets/posts/writing-the-funhouse-mirror-problem/ae4bdf9b38096a984514.png "")
+![RLHF diagram linking pretraining and supervised fine-tuning to a reward model, human feedback and policy updates.](assets/posts/writing-the-funhouse-mirror-problem/ae4bdf9b38096a984514.png "")
 
 Even if frontier prompting worked, the unit economics collapse the moment you move from a one-off slide deck to real optimization. Pricing sweeps, policy testing, or multi-step simulations require scoring hundreds of thousands to millions of agent decisions per cycle. Modeled compute costs (using December 2026 API and H100 SGLang serving rates) expose a **42,800x** spread across architectures:
 
@@ -115,7 +115,7 @@ If your simulation engine costs $11,250 per sweep and still misses real behavior
 
 Once you stop trying to roleplay miniature humans inside a chat window, the engineering problem clears up immediately. You invert the stack into three strict layers.
 
-![Describe the image](assets/posts/writing-the-funhouse-mirror-problem/a49451abd10af8e985fc.png "")
+![Two modeling pipelines. A one-off persona survey ends at a slide deck. The proposed simulator feeds observed choices back into its state and calibration layers.](assets/posts/writing-the-funhouse-mirror-problem/a49451abd10af8e985fc.png "")
 
 **Layer 1: Plain code for physics, constraints, and state.**
 Delete the language model from arithmetic, budgets, inventory, calendar collisions, and hard rules. Real humans are not static biographies; they are stateful processes. The same student who shows up to a club event in Week 2 stays home in Week 8 because of midterms, rain, and three late nights in a row. Keeping explicit state transitions in ordinary deterministic code prevents impossible actions, eliminates wasted tokens, and mirrors how actual high-scale behavioral systems work in production. (Look at Hinge's recommendation stack under the hood: hard filters and queue congestion caps live in deterministic code, not inside a giant generative model.)
