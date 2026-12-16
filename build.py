@@ -10,7 +10,7 @@ import hashlib
 import json
 import re
 
-from writing import POST_IMAGE, VENDOR, render_body
+from writing import POST_IMAGE, VENDOR, render_body, responsive_images
 
 ROOT = Path(__file__).resolve().parent
 SRC, CONTENT, OUT = (ROOT / name for name in ("src", "content", "dist"))
@@ -399,7 +399,7 @@ def timestamp(value):
     return f'<time datetime="{value}">{day:%b} {day.day}, {day.year}</time>'
 
 
-def build(site, uploads=None, *, draft_images=None):
+def build(site, uploads=None, *, draft_images=None, preview=False):
     files = {name: read_bytes(SRC / name) for name in BASE}
     check_content(site)
     # Metadata, unused labels and raw prose also enter public Git history.
@@ -542,6 +542,13 @@ def build(site, uploads=None, *, draft_images=None):
                 for path in (VENDOR / "katex/fonts").glob("*.woff2"):
                     files["katex/fonts/" + path.name] = read_bytes(path)
             meta.append('<link rel="stylesheet" href="katex/katex.css">')
+        if slug == "writing-pizza":
+            for asset in ("pizza.css", "pizza.js", "pizza.py.txt", "assets/pizza.svg"):
+                files[asset] = read_bytes(SRC / asset)
+            meta.extend(['<link rel="stylesheet" href="pizza.css">', '<script defer src="pizza.js"></script>'])
+        if image:
+            meta.extend([f'<meta name="twitter:image" content="{escape(image)}">',
+                         f'<meta name="twitter:image:alt" content="{escape(alt)}">'])
         if x_handle:
             meta.append(f'<meta name="twitter:creator" content="@{escape(x_handle)}">')
         if home:
@@ -668,6 +675,8 @@ def build(site, uploads=None, *, draft_images=None):
         cover = image(item["cover"], item.get("alt", ""), "cover") if item.get("cover") else ""
         links = related([p for p in projects if p["slug"] in item.get("related", [])], shared["related"])
         body = story(item, refs)
+        if not preview and re.search(r'<img\b[^>]*\balt="\s*Describe the image\s*"', body, re.I):
+            raise ValueError(f"{item['slug']}: replace “Describe the image” in each image or use [] for decoration.")
         if "assets/posts/" in body:
             for tag, url in Targets(item["slug"], body).links:
                 match = POST_IMAGE.fullmatch(url)
@@ -686,6 +695,7 @@ def build(site, uploads=None, *, draft_images=None):
                 if not match[2].startswith(hashlib.sha256(data).hexdigest()[:20]):
                     raise ValueError(f"Image {match[2]} changed. Insert it again.")
                 files[url] = data
+            body = responsive_images(body, files)
         return cover + body + links
 
     def article(slug, title, summary, content, item=None, schema=None, *, back=None):
@@ -722,9 +732,18 @@ def build(site, uploads=None, *, draft_images=None):
             latest.append((post.get("updated") or post["published"], destination(post), title, summary))
             extra = related(posts[i+1:i+2], shared["older"])
             bodies[post["slug"]] = prose(post)
+            content = bodies[post["slug"]]
+            if post["slug"] == "writing-pizza":
+                widget = read(SRC / "writing-pizza-lab.html").strip()
+                if content.count(widget) != 1:
+                    raise ValueError("Keep one {{lab}} block between blank lines in the pizza post.")
+                bodies[post["slug"]] = content.replace(widget,
+                    f'<p><a href="{origin}writing-pizza.html">Try the attendance simulator</a></p>')
+            actions = ('<div class="post-actions"><button hidden type="button" data-copy-post>Copy link</button>'
+                       '<a href="feed.xml">Follow via Atom</a><span role="status"></span></div>')
             section = {"articleSection": topics[cid]} if cid else {}
             article(post["slug"], post["title"], post["summary"],
-                    meta(post) + bodies[post["slug"]] + extra, post,
+                    meta(post) + content + actions + extra, post,
                     {"@type": "BlogPosting", "headline": post["title"][:110], "author": person_ref,
                      "mainEntityOfPage": origin + post["slug"] + ".html", **section, **dated(post)},
                     back=("writing.html", shared["writingNav"]))
@@ -851,7 +870,7 @@ def discovery(site, seo, origin, listing, refs, posts, bodies):
 def fingerprint(files):
     """Version stylesheet and script URLs so a deploy never pairs new pages with cached old code."""
     versions = {name: hashlib.sha256(files[name]).hexdigest()[:10]
-                for name in ("main.css", "katex/katex.css", "site.js", "whistler.js", "replay.js") if name in files}
+                for name in ("main.css", "katex/katex.css", "site.js", "whistler.js", "replay.js", "pizza.css", "pizza.js") if name in files}
     pattern = re.compile(r'((?:href|src)=")(' + "|".join(map(re.escape, versions)) + r')(")')
     for name, data in files.items():
         if name.endswith(".html"):

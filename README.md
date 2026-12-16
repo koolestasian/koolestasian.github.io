@@ -38,12 +38,16 @@ Open **Writing → + New post** and give the post a title. The CodeMirror pane e
 
 - Use **Table**, **Code** or **Math** to insert a starter block. Use a language after the opening fence, such as `python`, `js`, `rust` or `sql`. Unrecognized languages display as escaped code.
 - Use `$x^2$` in a sentence or `$$` on separate lines around a display equation. Escape a literal dollar sign as `\$`.
-- Paste or drop a PNG, JPEG, WebP or standalone static SVG into **Post body**, or use **Image**. The upload limit is 8 MB per image and 24 megapixels for raster images. Studio strips raster metadata. Replace the selected alt text and put an optional caption between the quotes. A standalone image becomes a figure.
+- Paste or drop a PNG, JPEG, WebP or standalone static SVG into **Post body**, or use **Image**. The upload limit is 8 MB per image and 24 megapixels for raster images. Studio strips raster metadata. Replace the selected “Describe the image” before saving an included post. Empty brackets are appropriate for decoration. Draft previews allow placeholders. Put an optional caption between the quotes. A standalone image becomes a figure.
 - Each upload starts in `.local/post-images/`. On save, Studio copies referenced images of included posts to `content/media/posts/<slug>/`. The site and Atom feed use `assets/posts/<slug>/`. Keep the local cache for drafts and undo.
 - Use `## {#results} Results` or `{#results} Paragraph` and link with `[Results](#results)`. Existing `{{block}}` includes stay on their own between blank lines. A single opening line starting with `> ` (also after a headline) retains the original lead styling. Subsequent quotes use Markdown blockquotes.
 - Raw HTML and inline SVG pass through to the preview, site and feed. Only paste markup you trust. Use a fenced code block when showing markup as an example. Use a `viewBox` and `currentColor` for diagrams that adapt to the page width and theme.
 
 `writing.py` parses Markdown with markdown-it-py and the dollar-math plugin. Prism and KaTeX run at build time in MiniRacer. Only pages with equations load the self-hosted KaTeX stylesheet. Node is needed for browser tests and for changing the bundled libraries. To regenerate them, run `pnpm install --frozen-lockfile --ignore-scripts` and `pnpm run bundle` with Node 24 and pnpm 11. Include the generated `editor/codemirror.js`, `vendor/` and lockfile in code changes. Third-party notices are in `vendor/LICENSES.txt`.
+
+The pizza post uses a standalone `{{lab}}` block. Keep it once in the body. The script, CSS and Python download ship only while that post is included. Change the surrounding writing in Studio. Review its custom share card when editing the title. If retiring a linked post, first update posts linking to it. Run `node tests/pizza.cjs` against a loopback preview using the same PREVIEW setting as the site tests.
+
+Large uploaded post images keep their original URLs. The build adds smaller WebP sources when they save bytes. Studio removes analytics scripts from its visitor previews. Published analytics settings stay under Site.
 
 ## Tests
 

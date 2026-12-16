@@ -22,6 +22,21 @@ if (byId('clock')) {
   setInterval(refresh, 10000);
 }
 
+const postLink = document.querySelector('[data-copy-post]');
+if (postLink && navigator.clipboard && !/^\/draft-/.test(location.pathname)) {
+  postLink.hidden = false;
+  postLink.onclick = async () => {
+    const message = postLink.parentElement.querySelector('[role=status]');
+    const url = new URL(location.pathname, location.origin).href;
+    try {
+      await navigator.clipboard.writeText(url);
+      message.textContent = 'Link copied.';
+    } catch {
+      message.textContent = url;
+    }
+  };
+}
+
 const copy = byId('copy-email');
 if (navigator.clipboard) {
   copy.hidden = false;

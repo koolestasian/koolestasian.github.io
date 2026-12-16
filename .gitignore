@@ -41,11 +41,15 @@
 !/src/site.js
 !/src/whistler.js
 !/src/replay.js
+!/src/pizza.js
+!/src/pizza.css
+!/src/pizza.py.txt
 !/src/budget.json
 !/src/budget_probe.py.txt
 !/src/assets/
 /src/assets/*
 !/src/assets/bot.svg
+!/src/assets/pizza.svg
 !/src/assets/dm-sans.woff2
 !/src/assets/OFL.txt
 !/src/assets/seattle.webp
@@ -70,3 +74,4 @@
 !/tests/publish.py
 !/tests/launch.py
 !/tests/writing.cjs
+!/tests/pizza.cjs

@@ -22,7 +22,9 @@ actual = {p.relative_to(dist).as_posix(): p.read_bytes() for p in dist.rglob("*"
 assert actual.keys() == expected.keys(), actual.keys() ^ expected.keys()
 for name, data in actual.items():
     assert data == expected[name], f"Stale {name}. Run python build.py."
-    if name.endswith(".webp") and not build.POST_IMAGE.fullmatch(name):
+    if name.endswith(".screen.webp"):
+        assert name.removesuffix(".screen.webp") in actual
+    elif name.endswith(".webp") and not build.POST_IMAGE.fullmatch(name):
         build.photo(data)
 
 figures = {p.relative_to(root / "content/media").as_posix()
@@ -161,6 +163,20 @@ assert b'Figure &amp;amp; caption' in rich["feed.xml"]
 refused(variant(pages=[dict(technical, story="Examples\n\n{{missing}}")]), "no matching block")
 refused(variant(pages=[dict(technical, story=r"$\unknowncommand$")]), "Check your equation")
 print("Passed Markdown, anchors, Prism, KaTeX, local fonts, figures, SVG and Atom checks.")
+
+# Studio may preview a newly pasted figure, but a public save or CI build must catch its placeholder.
+placeholder = post("photo", "Photo", "2026-05-06")
+placeholder["story"] = '![Describe the image](assets/work.webp)'
+draft = variant(pages=[placeholder])
+refused(draft, "replace .*Describe the image")
+assert b"Describe the image" in build.build(draft, preview=True)["writing-photo.html"]
+placeholder["story"] = '![](assets/work.webp)'
+assert b'alt=""' in build.build(draft)["writing-photo.html"]
+assert b"pizza.js" not in one["writing-first.html"] and "pizza.py.txt" not in one
+if "writing-pizza.html" in actual:
+    assert b"pizza.js?v=" in actual["writing-pizza.html"]
+    assert b'id="pizza"' not in actual["feed.xml"] and b"pizza.js" not in actual["feed.xml"]
+    assert b"Try the attendance simulator" in actual["feed.xml"]
 
 # Several posts, one with a long title: newest first, older links chain, text escaped.
 long_title = "A long title with <markup> & " + "many words " * 20
@@ -334,6 +350,7 @@ def discovery_checks(files, model, label):
             assert image.startswith(origin + "assets/") and image.endswith(".card.jpg"), f"{name}: share card"
             build.card_image(files[image.removeprefix(origin)])
             assert (head.meta["og:image:width"], head.meta["og:image:height"]) == ("1200", "630")
+            assert head.meta["twitter:image"] == image and head.meta["twitter:image:alt"] == head.meta["og:image:alt"]
             assert head.meta["og:image:type"] == "image/jpeg" and head.meta["og:image:alt"].strip()
         assert len(head.ld) == 1, f"{label} {name}: one JSON-LD block"
         data = json.loads(head.ld[0])

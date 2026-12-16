@@ -1,0 +1,49 @@
+My “digital twin” predicted who’d show up to a campus talk. Ten out of twelve fictional guests right. It passed my test for knowing people. Its only input? **Free pizza.**
+
+{{lab}}
+
+## {#proof} How pizza passed my test
+
+I made up two talks with six different invitees each. Five people showed up for the one with pizza. One showed up for the other one. My entire model fits on the back of the receipt.
+
+```python
+p_show_up = 0.8 if free_pizza else 0.2
+```
+
+That’s ten correct calls out of twelve if I call anything above 50% a yes. Ask me which of the six people is going to bail on free dinner and I’ve got absolutely nothing.
+
+In [The Funhouse Mirror Problem](writing-the-funhouse-mirror-problem.html#shuffle), I suggested shuffling forecasts between people. If the score gets worse, the original pairing must have mattered. I called that gain “individuation.”
+
+Here’s the embarrassing part. **I shuffled the dinner along with the person.**
+
+The [Brier score](https://scikit-learn.org/stable/modules/generated/sklearn.metrics.brier_score_loss.html) is the average squared distance from what happened. A yes is 1 and a no is 0. Lower wins. For the starting example, ten errors of 0.2 and two of 0.8 give (10 × 0.04 + 2 × 0.64) / 12 = **0.14**.
+
+| Where can a forecast go? | Average Brier | Extra error | As good or better |
+| --- | ---: | ---: | ---: |
+| Original seat | 0.14 | — | — |
+| Anywhere | 0.34 | +0.20 | 37 / 924 |
+| Same talk | 0.14 | 0.00 | 1 / 1 |
+
+Anywhere in the room, each seat has an even shot at either forecast. Average the two possible losses, 0.04 and 0.64, and you get 0.34. Keep dinner fixed and every swap hands you back the exact same number. There’s just one distinct arrangement of forecasts left.
+
+There are 924 ways to put six high forecasts on twelve seats. Only 37 do as well as mine or better. One puts all six on attendees. Another 6 × 6 ways put five on attendees and one on an empty chair. That’s **p ≈ 0.040** under a uniform shuffle, enough to clear both cutoffs in my old code (gain above 0.01 and p below 0.05).
+
+The calculation answers a real question. Are these forecasts paired with outcomes better than random assignment across both talks? I wanted to know something harder. Can the model tell two people apart **at the same talk**?
+
+## {#control} Give it a fighting chance
+
+Try “Regulars” above. I planted a fictional attendance history that lines up perfectly with the starting crowd. Five regulars at the first talk, one at the second. Give a regular 80% and everyone else 20%. Now there are 6 × 6 ways to place the high forecasts within talks. Just one scores as well. The stricter check can pick up a signal when I put one there.
+
+Hit Reset. Flip one attendee in the pizza row to absent. The old pass disappears. Twelve handpicked seats make a lousy estimate of anything in the real world, including the motivational properties of pepperoni.
+
+## {#reuse} Before I trust a personalization demo
+
+1. Freeze forecasts before outcomes arrive. Keep a timestamped copy somewhere you can’t quietly replace it.
+2. Run the cheap version with the personal history removed. Give it the same event, time, price and other information available at prediction time.
+3. Compare people facing comparable choices. If you can rerun the model, swap only histories and regenerate forecasts. Moving finished scores is a different test.
+
+[Download the exact Python check](pizza.py.txt) and save it as `pizza.py`. Run `python pizza.py` for both examples, or pass a CSV with `group,forecast,outcome` columns for a small comparison on your machine. No packages or uploads.
+
+This is a constructed counterexample. I chose the numbers to break a rule. The Python download counts outcome placements, so 36 tied ways to seat the attendees give the same fraction as 1/1 for identical forecasts. The fractions describe the toy shuffles exactly. They say nothing about a particular AI product or whether pizza causes attendance. Even within a talk, hidden differences between groups could still explain a gain. A tie can also mean too little data or too few possible swaps. The assumption that assignments are interchangeable matters. [Berrett and colleagues](https://arxiv.org/abs/1807.05405) explain why.
+
+I’m looking for other examples of a dumb rule that passes a smart test. If you’ve got one, [send me the rule and what it fooled](#contact). Fictional examples are perfect.

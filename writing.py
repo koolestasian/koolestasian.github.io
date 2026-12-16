@@ -14,6 +14,42 @@ VENDOR = Path(__file__).resolve().parent / "vendor"
 POST_IMAGE = re.compile(r"assets/posts/(writing-[a-z0-9-]+)/([0-9a-f]{20}\.(?:png|jpg|webp|svg))")
 
 
+@lru_cache(maxsize=12)
+def screen_image(data):
+    """Bound large Studio uploads for phones. Keep the full original URL intact."""
+    from PIL import Image
+    with Image.open(BytesIO(data)) as image:
+        width, height = image.size
+        if len(data) <= 175_000:
+            return width, height, None
+        image.thumbnail((1376, 2400), Image.Resampling.LANCZOS)
+        out = BytesIO()
+        image.save(out, "WEBP", quality=88, method=4)
+        return width, height, out.getvalue() if out.tell() < len(data) else None
+
+
+def responsive_images(body, files):
+    first = True
+
+    def decorate(match):
+        nonlocal first
+        url = match[2]
+        if url not in files or not POST_IMAGE.fullmatch(url) or url.endswith(".svg"):
+            return match[0]
+        width, height, small = screen_image(files[url])
+        attrs = f'width="{width}" height="{height}" decoding="async"'
+        if not first:
+            attrs += ' loading="lazy"'
+        first = False
+        if small:
+            path = url + ".screen.webp"
+            files[path] = small
+            attrs += f' srcset="{path}"'
+        return f'<img {attrs} {match[1]}src="{url}"'
+
+    return re.sub(r'<img (?![^>]*\b(?:width|srcset)=)([^>]*?)src="([^"]+)"', decorate, body)
+
+
 def clean_image(data, svg):
     """Decode actual image bytes. Never use a supplied filename as a filesystem path."""
     if not 0 < len(data) <= 8_000_000:

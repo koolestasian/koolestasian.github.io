@@ -231,9 +231,28 @@
   },
   "pages": [
     {
+      "title": "My digital twin only knows about pizza",
+      "slug": "writing-pizza",
+      "summary": "An if statement passed my test for personalization. Swap 12 fictional guests, check all 924 arrangements and try the same test on your own forecasts.",
+      "cover": "",
+      "alt": "",
+      "published": "2026-12-15",
+      "updated": "",
+      "kind": "post",
+      "related": [
+        "teamsim"
+      ],
+      "category": "buid",
+      "seoTitle": "The pizza test for AI digital twins — Khanh (Kevin) Pham",
+      "seoDescription": "Can a digital twin predict individuals? A pizza-only rule passes a profile shuffle test. Try 12 fictional guests, see the Brier scores and download the Python check.",
+      "card": "813b42f3ab6570e29341.card.jpg",
+      "cardKey": "custom",
+      "cardAlt": "My digital twin only knows about pizza. A pixel-art slice over Seattle by Khanh (Kevin) Pham."
+    },
+    {
       "title": "I Treated My Own Hinge Profile Like a Social Experiment",
       "slug": "writing-i-treated-my-own-hinge-profile-like-a-social-experiment",
-      "summary": "Why Hinge buries free users behind a 7-day priority wall and how I gamed my way out on $0",
+      "summary": "Hinge documents its queue. My N=1 makeover can’t explain my matches.",
       "cover": "",
       "alt": "",
       "published": "2026-12-15",
@@ -241,8 +260,8 @@
       "kind": "post",
       "related": [],
       "category": "buid",
-      "card": "499d9b013365de04f4a4.card.jpg",
-      "cardKey": "d96c432a5443b2a1"
+      "card": "b08889a1a4b885b8d145.card.jpg",
+      "cardKey": "32e622b8f24b8e70"
     },
     {
       "title": "The Funhouse Mirror Problem",
@@ -324,10 +343,10 @@
   "seo": {
     "domain": "khanhpham.dev",
     "title": "Khanh (Kevin) Pham",
-    "description": "Khanh (Kevin) Pham is a computer science and business student at the University of Washington in Seattle. He builds tools for AI agents and the tests that check them, from simulated team workspaces to deterministic verifiers, and links the evidence for each result.",
+    "description": "Khanh (Kevin) Pham studies computer science at the University of Washington. He builds simulations of human behavior and tests where AI evaluations go wrong.",
     "role": "UW computer science and business student building AI agent tools and the tests that check them.",
     "school": "University of Washington",
-    "topics": "AI agent evaluation, Simulated users, Deterministic verification, Rust, Python, HL7 FHIR",
+    "topics": "Human behavior simulation, Digital twins, AI agent evaluation, Simulated users, Deterministic verification, Rust, Python",
     "google": "",
     "bing": "",
     "indexnow": "c9f0cdfe07fbe8f137c4690ba1ab6203",

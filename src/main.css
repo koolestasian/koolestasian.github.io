@@ -968,3 +968,8 @@ footer p{color:var(--ink);text-wrap:balance}
 @media(max-width:760px){
   .prose .topics a{min-height:44px}
 }
+
+.post-actions{margin-top:2em;border-top:1px solid var(--line);display:flex;align-items:center;gap:0 1.4em;flex-wrap:wrap;padding-top:1em;font-size:1rem}
+.post-actions button,.post-actions a{font-weight:660;color:var(--link);min-height:44px;display:inline-flex;align-items:center}
+.post-actions button:hover{text-decoration:underline}
+.post-actions span{min-width:0}

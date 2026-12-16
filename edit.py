@@ -145,7 +145,7 @@ def state():
     return {"site": site, "hidden": hidden}
 
 
-def prepare(model):
+def prepare(model, *, preview=False):
     # Hidden records and original filenames never enter public content.
     site = copy.deepcopy(model["site"])
     profiles = site["profiles"]
@@ -164,7 +164,7 @@ def prepare(model):
             data = valid(base64.b64decode(value[len(prefix):], validate=True))
             obj[field] = digest(data)[:20] + suffix
             uploads[obj[field]] = data
-    generated = build(site, uploads, draft_images=DRAFT_IMAGES)
+    generated = build(site, uploads, draft_images=DRAFT_IMAGES, preview=preview)
     paths = {CONTENT / "media" / key: data for key, data in uploads.items()}
     for url, data in generated.items():
         if POST_IMAGE.fullmatch(url):
@@ -304,7 +304,7 @@ def cleaned(payload):
 def private_preview(payload):
     # Build the selected draft and current edits only in RAM. Each refresh
     # revokes the previous URL. A save also revokes it, as does a restart.
-    _, files = prepare(cleaned(payload))
+    _, files = prepare(cleaned(payload), preview=True)
     prefix = "draft-" + secrets.token_urlsafe(24) + "/"
     visitor.snapshot = (prefix, time.monotonic() + 900, files)
     return {"prefix": "/" + prefix}
@@ -536,6 +536,8 @@ class Handler(BaseHTTPRequestHandler):
                 data = data.replace(b"</head>", b'<script>document.documentElement.classList.toggle("night",'
                                     + night.encode() + b")</script></head>", 1)
             if key.endswith(".html"):
+                # Keep preview impressions and unpublished paths off analytics services.
+                data = re.sub(rb'<script [^>]*src="https://(?:gc\.zgo\.at/count\.js|static\.cloudflareinsights\.com/beacon\.min\.js)"[^>]*></script>', b'', data)
                 # Preview only, never dist/: inside Studio, report the page and scroll
                 # position so live refreshes keep the visitor's place.
                 data = data.replace(b"</head>", REPORTER.replace(b"@STUDIO@", studio.encode()) + b"</head>", 1)

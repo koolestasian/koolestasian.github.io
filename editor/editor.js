@@ -1182,7 +1182,7 @@ function postBody(post) {
   const wrap = el('div','','post-body');
   const tools = el('div','','insert');
   const host = el('div');
-  const help = 'Drop or paste an image here. Edit the alt text and add a caption between the quotes.';
+  const help = 'Drop or paste an image here. Replace “Describe the image” before saving a public post. Leave [] for decorative images. Captions go between quotes.';
   const note = el('small',help);
   note.setAttribute('role','status');
   wrap.append(el('strong','Post body'),tools,host,note);

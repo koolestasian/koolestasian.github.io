@@ -1,0 +1,89 @@
+"""Exact Brier shuffle diagnostic for small examples. Python 3.12+, standard library.
+
+python pizza.py              # the two examples at khanhpham.dev/writing-pizza.html
+python pizza.py my.csv       # one independent binary outcome per row
+CSV example:
+group,forecast,outcome
+A,0.8,1
+A,0.2,0
+B,0.2,1
+
+Permute fixed predictions, once globally and once within each group. Assumes
+interchangeability under each null. Repeated people, time trends, unmeasured
+context and post-hoc choices can all invalidate inference. A descriptive check,
+never a certificate of personalization. For rerunning a model, swap histories
+at fixed context instead. No identifiers needed.
+"""
+from collections import Counter
+import csv
+from itertools import combinations
+from math import comb
+import sys
+
+
+def compare(rows, within):
+    # Integer arithmetic in millionths keeps exact ties. For fixed y and
+    # multiset of p, only -2 * sum(y*p) varies in the sum of squared errors.
+    groups = {}
+    for group, p, y in rows:
+        groups.setdefault(group if within else None, []).append((p, y))
+    counts = Counter({0: 1})
+    for pairs in groups.values():
+        ps, ys = zip(*pairs)
+        n = sum(ys)
+        if len(counts) * comb(len(ps), n) > 2_000_000:
+            raise ValueError("Too many exact combinations. Use a smaller designed example.")
+        local = Counter(map(sum, combinations(ps, n)))
+        combined = Counter()
+        for a, x in counts.items():
+            for b, z in local.items():
+                combined[a + b] += x * z
+        counts = combined
+    observed = sum(p*y for _, p, y in rows)
+    tail = sum(v for score, v in counts.items() if score >= observed)
+    total = counts.total()
+    gain = 2 * (observed * total - sum(k*v for k, v in counts.items())) / (total * len(rows) * 10**6)
+    return gain, tail, total
+
+
+def report(rows):
+    loss = sum((p - y * 10**6)**2 for _, p, y in rows) / (len(rows) * 10**12)
+    print(f"Original Brier {loss:.6f}")
+    for within in (False, True):
+        gain, tail, total = compare(rows, within)
+        label = "Within group" if within else "Anywhere"
+        print(f"{label}: Brier {loss+gain:.6f}, gain {gain:+.6f}, tail {tail}/{total} = {tail/total:.6g}")
+
+
+def read(path):
+    from decimal import Decimal
+    with open(path, newline="", encoding="utf-8-sig") as source:
+        reader = csv.DictReader(source)
+        if reader.fieldnames != ["group", "forecast", "outcome"]:
+            raise ValueError("Expected group,forecast,outcome")
+        rows = []
+        for row in reader:
+            group = row["group"].strip()
+            p = Decimal(row["forecast"])
+            if (not group or not p.is_finite() or not 0 <= p <= 1 or p.as_tuple().exponent < -6
+                    or row["outcome"] not in {"0", "1"} or None in row):
+                raise ValueError("Use a group, probability (up to six decimals) and 0 or 1.")
+            rows.append((group, int(p * 10**6), int(row["outcome"])))
+            if len(rows) > 100:
+                raise ValueError("Use at most 100 rows.")
+        if not rows:
+            raise ValueError("No outcomes.")
+        return rows
+
+
+if __name__ == "__main__":
+    if len(sys.argv) == 1:
+        crowd = "111101001000"
+        for name, rule in [("Pizza", "111111000000"), ("Regulars", crowd)]:
+            print(name)
+            report([(i // 6, 800000 if high == "1" else 200000, int(crowd[i]))
+                    for i, high in enumerate(rule)])
+    elif len(sys.argv) == 2:
+        report(read(sys.argv[1]))
+    else:
+        sys.exit("Usage: python pizza.py [my.csv]")

@@ -46,12 +46,34 @@ async function run(browser) {
   for (const post of JSON.parse(read('content/site.json')).pages.filter(p=>p.kind==='post')) {
     await v.goto(visitor+'/'+post.slug+'.html');
     assert.equal(await v.innerText('.essay h1'),post.title);
+    assert.equal(await v.locator('script[src^="https://"]').count(),0);
+    if (post.slug === 'writing-pizza') {
+      await v.click('.pie-choice button:last-child');
+      assert.match(await v.innerText('.pie-result'),/1 \/ 36/);
+    }
     const text = read('content/'+post.slug+'.story.txt');
     if (post.category === 'think') {
       assert.equal(await v.locator('.essay hr').count(),(text.match(/^---$/gm)||[]).length);
       assert.equal(await v.locator('.essay h2').count(),(text.match(/^## /gm)||[]).length);
     }
     console.log('Checked existing post',post.slug);
+  }
+  // An incomplete public figure should preview but fail to save. Keep the real copy intact.
+  const model = await p.evaluate(async () => {
+    const options = {method:'POST',headers:{'Content-Type':'application/json',
+      'X-Editor':document.querySelector('meta[name=token]').content}};
+    const call = async (path,body) => fetch(path,{...options,body:JSON.stringify(body)});
+    const data = await (await call('/load',{})).json();
+    const post = data.site.pages.find(post=>post.kind==='post');
+    if (!post) return null;
+    post.story += '\n\n![Describe the image](assets/work.webp)';
+    const preview = await call('/preview',data);
+    const saving = await call('/save',data);
+    return [preview.status,saving.status,(await saving.json()).error];
+  });
+  if (model) {
+    assert.deepEqual(model.slice(0,2),[200,400]);
+    assert.match(model[2],/Describe the image/);
   }
   await btn('Writing');
   await btn('+ New post');

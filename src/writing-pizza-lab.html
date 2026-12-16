@@ -1,0 +1,26 @@
+<section id="pizza" hidden aria-label="Attendance simulator">
+  <div class="pie-head">
+    <strong>12 fictional guests</strong>
+    <button id="pie-reset" type="button">Reset</button>
+  </div>
+  <div class="pie-choice" role="group" aria-label="Forecast rule">
+    <button type="button" aria-pressed="true">Pizza only</button>
+    <button type="button" aria-pressed="false">Regulars</button>
+  </div>
+  <div class="pie-room"></div>
+  <div class="pie-room"></div>
+  <div class="pie-hint">Each % is a forecast. Tap a guest to change attendance. Can you flip a verdict in one tap?</div>
+  <div class="pie-result" role="status" aria-atomic="true"></div>
+  <details class="pie-grid">
+    <summary>See all 924 arrangements</summary>
+    <div>Each dot puts the six high forecasts on a different set of seats across both talks. Best scores first.</div>
+    <canvas width="840" height="440" aria-hidden="true"></canvas>
+    <div class="pie-counts"></div>
+  </details>
+  <div class="pie-actions">
+    <a href="#proof">See the math</a>
+    <button id="pie-copy" type="button">Copy this setup</button>
+  </div>
+  <input hidden readonly aria-label="Link to this setup">
+  <span role="status" id="pie-feedback"></span>
+</section>
