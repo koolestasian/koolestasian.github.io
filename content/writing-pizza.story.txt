@@ -1,49 +1,156 @@
-My “digital twin” predicted who’d show up to a campus talk. Ten out of twelve fictional guests right. It passed my test for knowing people. Its only input? **Free pizza.**
+In [*The Funhouse Mirror Problem*](https://khanhpham.dev/writing-the-funhouse-mirror-problem.html), I proposed a simple lie detector for AI digital twins called the **Profile Shuffle Check**. The logic felt airtight: swap Person A's forecast with Person B's, recompute the Brier score, and check whether accuracy collapses. If shuffling hurts the score, the twin must actually know something about the individuals.
 
-{{lab}}
-
-## {#proof} How pizza passed my test
-
-I made up two talks with six different invitees each. Five people showed up for the one with pizza. One showed up for the other one. My entire model fits on the back of the receipt.
+Then it took one line of Python to break my own code.
 
 ```python
 p_show_up = 0.8 if free_pizza else 0.2
 ```
 
-That’s ten correct calls out of twelve if I call anything above 50% a yes. Ask me which of the six people is going to bail on free dinner and I’ve got absolutely nothing.
+This "digital twin" cannot tell a club president from a commuter who hasn't been on campus since October. Yet on a simple two-talk attendance dataset, it nailed 10 out of 12 calls—and **passed** my own individuation test with a Brier gain of `+0.20` and $p = 0.040$.
 
-In [The Funhouse Mirror Problem](writing-the-funhouse-mirror-problem.html#shuffle), I suggested shuffling forecasts between people. If the score gets worse, the original pairing must have mattered. I called that gain “individuation.”
+Try breaking it yourself below. Toggle between **Pizza only** and **Regulars**, or tap any seat to flip who showed up.
 
-Here’s the embarrassing part. **I shuffled the dinner along with the person.**
+{{lab}}
 
-The [Brier score](https://scikit-learn.org/stable/modules/generated/sklearn.metrics.brier_score_loss.html) is the average squared distance from what happened. A yes is 1 and a no is 0. Lower wins. For the starting example, ten errors of 0.2 and two of 0.8 give (10 × 0.04 + 2 × 0.64) / 12 = **0.14**.
+---
 
-| Where can a forecast go? | Average Brier | Extra error | As good or better |
-| --- | ---: | ---: | ---: |
-| Original seat | 0.14 | — | — |
-| Anywhere | 0.34 | +0.20 | 37 / 924 |
-| Same talk | 0.14 | 0.00 | 1 / 1 |
+## {#proof} How a Menu Passed a Personalization Test
 
-Anywhere in the room, each seat has an even shot at either forecast. Average the two possible losses, 0.04 and 0.64, and you get 0.34. Keep dinner fixed and every swap hands you back the exact same number. There’s just one distinct arrangement of forecasts left.
+Construct the simplest possible counterexample: two campus talks with six different invitees each. Five people show up when there is free pizza. One shows up when there isn't.
 
-There are 924 ways to put six high forecasts on twelve seats. Only 37 do as well as mine or better. One puts all six on attendees. Another 6 × 6 ways put five on attendees and one on an empty chair. That’s **p ≈ 0.040** under a uniform shuffle, enough to clear both cutoffs in my old code (gain above 0.01 and p below 0.05).
+Score the predictions with the **Brier score**—the mean squared distance between predicted probability $\hat{p}_i$ and binary outcome $y_i \in \{0, 1\}$, where lower is better. On our twelve seats, the pizza rule makes ten small errors of $0.2$ (squared error $0.04$) and two large errors of $0.8$ (squared error $0.64$):
 
-The calculation answers a real question. Are these forecasts paired with outcomes better than random assignment across both talks? I wanted to know something harder. Can the model tell two people apart **at the same talk**?
+$$\text{Brier}_{\text{orig}} = \frac{10(0.04) + 2(0.64)}{12} = 0.140$$
 
-## {#control} Give it a fighting chance
+Now run the naive shuffle from my last post: randomly permute those twelve forecasts across all twelve seats. There are $\binom{12}{6} = 924$ distinct ways to place six `0.8` forecasts onto twelve chairs. Under a uniform global shuffle, every seat has a 50/50 shot at `0.8` or `0.2`, pushing expected Brier score up to $\frac{1}{2}(0.04) + \frac{1}{2}(0.64) = 0.340$.
 
-Try “Regulars” above. I planted a fictional attendance history that lines up perfectly with the starting crowd. Five regulars at the first talk, one at the second. Give a regular 80% and everyone else 20%. Now there are 6 × 6 ways to place the high forecasts within talks. Just one scores as well. The stricter check can pick up a signal when I put one there.
+Only **37 of the 924** global arrangements score as well as $0.140$ or better (1 arrangement places all six high forecasts on attendees; $6 \times 6 = 36$ place five on attendees and one on an empty seat). That gives:
 
-Hit Reset. Flip one attendee in the pizza row to absent. The old pass disappears. Twelve handpicked seats make a lousy estimate of anything in the real world, including the motivational properties of pepperoni.
+* **Global Brier gain:** $+0.200$ (clearing my old `> 0.01` threshold by 20x)
+* **Exact permutation $p$-value:** $37 / 924 \approx 0.040$ (clearing `< 0.05`)
 
-## {#reuse} Before I trust a personalization demo
+| Shuffle Regime | Mean Brier | Extra Error | As Good or Better | Verdict |
+| :--- | :--- | :--- | :--- | :--- |
+| **Original pairing** | `0.140` | — | — | — |
+| **Global shuffle (all 12 seats)** | `0.340` | `+0.200` | `37 / 924` ($p = 0.040$) | **False Pass** |
+| **Within-talk shuffle (fixed menu)** | `0.140` | `0.000` | `1 / 1` ($p = 1.000$) | **Fail** |
 
-1. Freeze forecasts before outcomes arrive. Keep a timestamped copy somewhere you can’t quietly replace it.
-2. Run the cheap version with the personal history removed. Give it the same event, time, price and other information available at prediction time.
-3. Compare people facing comparable choices. If you can rerun the model, swap only histories and regenerate forecasts. Moving finished scores is a different test.
+The bug is embarrassingly obvious once you look at the table: **a global shuffle shuffles the pizza along with the person.**
 
-[Download the exact Python check](pizza.py.txt) and save it as `pizza.py`. Run `python pizza.py` for both examples, or pass a CSV with `group,forecast,outcome` columns for a small comparison on your machine. No packages or uploads.
+When you pool heterogeneous situations into one flat array and permute forecasts globally, the null hypothesis you are testing is *marginal independence* ($Y \perp \hat{p}$)—whether the model knows *anything at all* about which rows are more likely to be `1`. A model that knows the event, the price, the weather, or the phrasing of a survey question will sail past that test while knowing nothing about the humans sitting in the chairs.
 
-This is a constructed counterexample. I chose the numbers to break a rule. The Python download counts outcome placements, so 36 tied ways to seat the attendees give the same fraction as 1/1 for identical forecasts. The fractions describe the toy shuffles exactly. They say nothing about a particular AI product or whether pizza causes attendance. Even within a talk, hidden differences between groups could still explain a gain. A tie can also mean too little data or too few possible swaps. The assumption that assignments are interchangeable matters. [Berrett and colleagues](https://arxiv.org/abs/1807.05405) explain why.
+---
 
-I’m looking for other examples of a dumb rule that passes a smart test. If you’ve got one, [send me the rule and what it fooled](#contact). Fictional examples are perfect.
+## Why This Same Mirage Breaks Real Digital Twin Benchmarks
+
+It is tempting to dismiss twelve toy seats as a coding slip-up. In practice, this exact confounding failure shows up across the entire 2025–2026 digital twin literature.
+
+Look closely at what happens when independent researchers separate *knowing the situation* from *knowing the person*:
+
+* **Columbia's *Science Advances* mega-study ([Peng et al., Sept 2026](https://pmc.ncbi.nlm.nih.gov/articles/PMC13537255/)):** Across 2,000+ people and 164 outcomes, full-persona digital twins achieved 0.748 average accuracy—almost indistinguishable from bare demographics (0.746). Individual-level correlation averaged just $r = 0.20$, and full-persona twins stayed closer to an *empty*, unprompted base LLM ($\text{MAD} = 0.175$) than to the actual people they modeled ($\text{MAD} = 0.252$). The twins knew what an average human does in each experiment; they barely knew which human they were simulating.
+* **Stanford's 1,052-person study ([Park et al., v4, Nov 2026](https://arxiv.org/abs/2411.10109)):** Before reading the headline "85%" normalized accuracy figure, look at the raw floor. Simply guessing the **most common answer** on every General Social Survey item scored **59.3%**—virtually tied with self-written personas (**59.7%**) and bare demographics (**60.4%**). Even after two-hour voice interviews, when participants played real-stakes money games, interview twins scored slightly *worse* ($\text{MAE } 0.29$) than demographics alone ($0.27$).
+* **Noise from bloated personas ([Na et al., Nov 2026](https://arxiv.org/abs/2611.00661)):** Adding more biography does not guarantee better individuation. In strategic game benchmarks, compact single-feature profiles beat general-purpose personas—and carrying a persona across domains actively made predictions worse than using no profile at all.
+
+Any evaluation that scores a personalized model across mixed contexts without isolating **within-context human variance** is vulnerable to the pizza trap. A twin that reads the room looks uncanny right up until you ask it which two people in the *same* room will disagree.
+
+---
+
+## Fixing the Math: Conditional Individuation & Context-Only Baselines
+
+What we actually want to test is **conditional independence**:
+
+$$H_0 : Y \perp H \mid E$$
+
+Given the exact event context $E$ (free pizza, midterm week, rain, price), does a person's personal record $H$ carry predictive signal about their outcome $Y$?
+
+In statistics, this is the domain of the **Conditional Permutation Test (CPT)** ([Berrett, Wang, Barber & Samworth, *JRSS-B*, 2020](https://arxiv.org/abs/1807.05405)). Fixing my old harness requires three concrete mathematical upgrades:
+
+1. **Permute *histories* within context strata, and rerun the model.** Moving finished probabilities $\hat{p}_{\pi(i)}$ only tests linear separability; real behavioral models have interaction effects (like a commuter who only skips talks when it rains). Hold $E_i$ fixed, draw permutations $\pi$ strictly within identical event strata (or weighted by $P(H \mid E)$ when context is continuous), and re-evaluate $f(H_{\pi(i)}, E_i)$.
+2. **Score an Individuation Skill Score ($\text{ISS}$) instead of a raw Brier cutoff.** Raw Brier drops vary wildly with base rates. Normalize the gain relative to the within-context permutation expectation:
+
+$$\text{ISS} = 1 - \frac{\text{Brier}\big(f(H_i, E_i),\, y_i\big)}{\mathbb{E}_{\pi \mid E}\!\left[\text{Brier}\big(f(H_{\pi(i)}, E_i),\, y_i\big)\right]}$$
+
+3. **Benchmark simultaneously against a Context-Only Baseline ($\hat{p}_0(E_i)$).** A badly calibrated twin can technically beat a within-context shuffle while still losing to a trivial model that ignores people entirely and only predicts the event's base rate (or LightGBM trained strictly on event covariates $E$). Require the twin to clear **both** the conditional permutation test and a context-only floor.
+
+Watch what happens when we apply all three checks to both scenarios in the widget above:
+
+* **Pizza only:** Within each talk, every invitee receives the exact same forecast. Expected within-talk Brier is `0.140`, $\text{ISS} = \mathbf{0.0\%}$, $p = 1.00$—and it even loses slightly to the oracle talk-mean baseline ($5/6$ and $1/6$, $\text{Brier} = 5/36 \approx 0.139$). Instant fail.
+* **Regulars** *(5 regulars at Talk 1 who attend, 1 regular at Talk 2 who attends; rule outputs `0.8` for regulars and `0.2` otherwise)*: Original Brier drops to `0.040`. Within talks, there are $6 \times 6 = 36$ distinct placements, with an average within-talk Brier of `0.207`. Only 1 of 36 matches `0.040`:
+  * **Within-talk $p$-value:** $1 / 36 \approx 0.028$
+  * **Individuation Skill Score ($\text{ISS}$):** $1 - 0.040 / 0.207 = \mathbf{80.6\%}$
+  * **Skill over Context-Only Baseline:** $1 - 0.040 / 0.139 = \mathbf{71.2\%}$
+
+Hit **Reset** in the widget and flip just one attendee in the pizza row to absent, and even the old false pass evaporates. Twelve seats across two talks is also a reminder of a second lesson from statistical power analysis: guests sharing the same room and the same weather are not independent draws. In real pilots, confidence intervals on $\text{ISS}$ and baseline margins have to be **cluster-bootstrapped over whole events**, never over individual chairs.
+
+---
+
+## {#reuse} The Upgraded Falsification Check
+
+Here is the replacement for the buggy `profile_shuffle_check` from my first post. It stratifies permutations strictly inside context groups, computes both the scale-free **Individuation Skill Score** and the **Context-Only Baseline margin**, and accepts a model callable so you can permute raw histories $H$ rather than finished scores whenever compute allows:
+
+```python
+import numpy as np
+from typing import Callable, Sequence
+
+def conditional_individuation_check(
+    y_true: np.ndarray,
+    group_ids: Sequence,
+    histories: Sequence,
+    contexts: Sequence,
+    predict_fn: Callable[[Sequence, Sequence], np.ndarray],
+    p_context_only: np.ndarray,
+    n_perm: int = 2000,
+    seed: int = 42,
+) -> dict:
+    """
+    Stratified Conditional Permutation Test (H0: Y ⊥ History | Context).
+    Permutes personal histories strictly within identical event/context strata,
+    reruns predict_fn(H_perm, E), and checks skill against a context-only floor.
+    """
+    rng = np.random.default_rng(seed)
+    y = np.asarray(y_true, dtype=float)
+    groups = np.asarray(group_ids)
+
+    p_matched = np.asarray(predict_fn(histories, contexts), dtype=float)
+    brier_matched = float(np.mean((p_matched - y) ** 2))
+    brier_ctx = float(np.mean((np.asarray(p_context_only, dtype=float) - y) ** 2))
+
+    # Pre-index rows by identical context stratum (e.g., same talk / price window)
+    strata = [np.where(groups == g)[0] for g in np.unique(groups)]
+
+    perm_briers = np.empty(n_perm, dtype=float)
+    for k in range(n_perm):
+        perm_idx = np.arange(len(y))
+        for idx in strata:
+            perm_idx[idx] = rng.permutation(idx)
+        shuffled_histories = [histories[i] for i in perm_idx]
+        p_perm = np.asarray(predict_fn(shuffled_histories, contexts), dtype=float)
+        perm_briers[k] = float(np.mean((p_perm - y) ** 2))
+
+    brier_perm_mean = float(np.mean(perm_briers))
+    # Plus-one Phipson-Smyth correction prevents invalid p = 0.0 under Monte Carlo
+    p_value = float((1 + np.sum(perm_briers <= brier_matched + 1e-12)) / (n_perm + 1))
+
+    iss = 0.0 if brier_perm_mean == 0 else 1.0 - (brier_matched / brier_perm_mean)
+    ctx_skill = 0.0 if brier_ctx == 0 else 1.0 - (brier_matched / brier_ctx)
+
+    passed = (p_value < 0.05) and (iss > 0.05) and (ctx_skill > 0.0)
+    return {
+        "brier_matched": round(brier_matched, 4),
+        "brier_within_perm_mean": round(brier_perm_mean, 4),
+        "brier_context_only": round(brier_ctx, 4),
+        "individuation_skill_score": round(iss, 4),
+        "context_baseline_skill": round(ctx_skill, 4),
+        "conditional_p_value": round(p_value, 4),
+        "verdict": "PASS_INDIVIDUATION" if passed else "FAIL_CONTEXT_OR_NOISE",
+    }
+```
+
+*Note: If your model is expensive to rerun 2,000 times, you can pass a pre-computed stratum lookup or run 50–100 full history-swap reruns—the key rule never changes: swap $H$ inside fixed $E$, never across $E$.*
+
+Before trusting any personalization benchmark (mine included) run three checks in order:
+1. **Freeze the forecasts before outcomes exist** with a timestamped SHA-256 hash.
+2. **Score the dumb context-only floor first.** Strip every biography, interview, and user ID; give a cheap model only the event, price, time, and weather.
+3. **Permute histories strictly inside identical contexts.** If your twin cannot beat a within-room shuffle *and* beat knowing the room's menu, you just have an expensive way to notice free pizza.
+
+---
