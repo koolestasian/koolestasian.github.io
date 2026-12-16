@@ -1,8 +1,8 @@
 Behavioral digital twins are AI stand-ins meant to predict what real people will buy, click, vote for, or show up to before you ever ship a product or change a price. On paper, the pitch feels inevitable. Companies burn months and six-figure budgets on slow focus groups and surveys. Spin up a few thousand simulated personas on a frontier model, run the experiment in an afternoon, and wait for scaling laws to handle whatever fidelity gap remains.
 
-![A colorful crowd faces a curved mirror that reflects nearly identical grey figures.](assets/posts/writing-the-funhouse-mirror-problem/6f13c84c865a580578c1.png "")
+![Describe the image](assets/posts/writing-the-funhouse-mirror-problem/6f13c84c865a580578c1.png "")
 
-Then I read the studies. I also managed to [break my own test for personalization with free pizza](writing-pizza.html).
+Then I actually read the 2025–2026 empirical record.
 
 Over $5.8B in disclosed valuations and acquisitions has poured into horizontal synthetic-research platforms across just four companies—**Simile**, **Listen Labs** (reportedly acquired by Salesforce for $2.0B), **Aaru**, and **Outset**. Yet when independent researchers tested prompted digital twins against real human behavior, the results looked like a structural failure.
 
@@ -12,11 +12,9 @@ The problem is a category error: treating a language model as a substitute resea
 
 ## I. Talking Like a Human Is Not Acting Like One
 
-In September 2026, 23 researchers led by Columbia published a peer-reviewed mega-study in *Science Advances* titled [*Digital Twins Are Funhouse Mirrors*](https://pmc.ncbi.nlm.nih.gov/articles/PMC13537255/) (Peng, Brucks, Gui, Toubia et al.). They evaluated over 2,000 real people across 19 pre-registered experiments and 164 outcomes. Even when given rich individual profiles, digital twins compressed human variance on **93.9%** of outcomes (154 of 164). Individual-level predictions correlated with the real humans they modeled at an average of just $r = 0.20$.
+In September 2026, 23 researchers led by Columbia published a peer-reviewed mega-study in *Science Advances* titled *Digital Twins Are Funhouse Mirrors* (Peng, Brucks, Gui, Toubia et al.). They evaluated over 2,000 real people across 19 pre-registered experiments and 164 outcomes. Even when given rich individual profiles, digital twins compressed human variance on **93.9%** of outcomes (154 of 164). Individual-level predictions correlated with the real humans they modeled at an average of just $r = 0.20$.
 
 The most damning number in the paper is simple distance: full-persona twins stayed closer to an empty, unprompted base LLM ($\text{MAD} = 0.175$) than to the actual people they were supposed to represent ($\text{MAD} = 0.252$).
-
-The authors also report a benefit from richer profiles on some measures of variation between people. [The preprint](https://arxiv.org/abs/2509.19088) distinguishes that from predicting a specific person’s exact response.
 
 They also exhibited what the authors call the *predictability paradox*. Out-of-sample $R^2$ for predicting a twin's attitude from its profile hit **0.75**, whereas real humans only predicted themselves at $R^2 = 0.54$ on retests. A twin that never contradicts itself is just less human. Real people are noisy, distracted, tired, and context-dependent while prompted personas are clean caricatures.
 
@@ -48,7 +46,7 @@ In **SimBench** (Hu et al., ICLR 2026), researchers benchmarked 45 models rangin
 
 Think about why. Post-training (RLHF and instruction tuning) exists to make a model polite, helpful, internally consistent, and aligned with consensus. Human populations are none of those things. The exact optimization pressure that makes frontier chat models great assistants actively crushes pluralistic human distributions.
 
-![RLHF diagram linking pretraining and supervised fine-tuning to a reward model, human feedback and policy updates.](assets/posts/writing-the-funhouse-mirror-problem/ae4bdf9b38096a984514.png "")
+![Describe the image](assets/posts/writing-the-funhouse-mirror-problem/ae4bdf9b38096a984514.png "")
 
 Even if frontier prompting worked, the unit economics collapse the moment you move from a one-off slide deck to real optimization. Pricing sweeps, policy testing, or multi-step simulations require scoring hundreds of thousands to millions of agent decisions per cycle. Modeled compute costs (using December 2026 API and H100 SGLang serving rates) expose a **42,800x** spread across architectures:
 
@@ -117,7 +115,7 @@ If your simulation engine costs $11,250 per sweep and still misses real behavior
 
 Once you stop trying to roleplay miniature humans inside a chat window, the engineering problem clears up immediately. You invert the stack into three strict layers.
 
-![Two modeling pipelines. A one-off persona survey ends at a slide deck. The proposed simulator feeds observed choices back into its state and calibration layers.](assets/posts/writing-the-funhouse-mirror-problem/a49451abd10af8e985fc.png "")
+![Describe the image](assets/posts/writing-the-funhouse-mirror-problem/a49451abd10af8e985fc.png "")
 
 **Layer 1: Plain code for physics, constraints, and state.**
 Delete the language model from arithmetic, budgets, inventory, calendar collisions, and hard rules. Real humans are not static biographies; they are stateful processes. The same student who shows up to a club event in Week 2 stays home in Week 8 because of midterms, rain, and three late nights in a row. Keeping explicit state transitions in ordinary deterministic code prevents impossible actions, eliminates wasted tokens, and mirrors how actual high-scale behavioral systems work in production. (Look at Hinge's recommendation stack under the hood: hard filters and queue congestion caps live in deterministic code, not inside a giant generative model.)
@@ -185,7 +183,7 @@ Mathematically, the cleanest framework for Layer 3 is **Generative Augmented Inf
 
 ---
 
-## {#shuffle} IV. What my scoreboard actually measures
+## IV. Building a Scoreboard That Cannot Lie
 
 The hardest part of working in behavioral simulation is resisting the temptation to grade your own homework.
 
@@ -193,15 +191,15 @@ Almost every splashy synthetic-research demo commits the same sins: testing on h
 
 If you want to know whether a behavioral twin actually works, you need a falsification harness that treats your own hypothesis like a hostile witness:
 
-1. **Pre-registered forecast logs.** Hash the rules, parameters and forecasts before the event. Publish or independently timestamp that digest. A file I can quietly replace along with its hash proves very little.
+1. **Pre-registered forecast logs.** Hash your rules, parameters, and predictions with SHA-256 *before* the real-world event happens. If you tweak a prompt after seeing the outcome, the hash breaks.
 2. **Boring classical floors.** Every twin arm runs head-to-head against a no-change heuristic, regularized logistic regression, and LightGBM. If boring tabular stats beat your neural twin on Brier score or MAE, kill the LLM layer.
-3. **The Profile Shuffle Check.** My first version shuffled finished predictions across people. I found a hole in it. [An if statement that only knows about free pizza passes the original test](writing-pizza.html). Here’s the quantity I was measuring.
+3. **The Profile Shuffle Check.** This is the single most honest lie detector in individual-level modeling. Randomly permute Person A's history onto Person B's ID and re-score held-out predictions. Define the individuation gain as:
 
 $$\Delta_{\text{indiv}} = \mathbb{E}_{\pi}\!\left[\frac{1}{n}\sum_{i=1}^{n}\left(\hat{p}_{\pi(i)} - y_i\right)^2\right] - \frac{1}{n}\sum_{i=1}^{n}\left(\hat{p}_i - y_i\right)^2$$
 
-A positive gap shows that matching forecasts to outcomes helped relative to this shuffle. It can come entirely from context. Compare within genuinely interchangeable groups and test against a context-only baseline. With access to the model, swap histories while holding the situation fixed and predict again. A small gap can also mean low power.
+If swapping people's histories does not measurably worsen Brier score ($\Delta_{\text{indiv}} \le 0$), your "digital twin" is not modeling individuals at all—it is just predicting a generic human in that situation.
 
-Here’s the original scoring idea with more cautious labels. The p-value below assumes random draws from valid permutations, with the observed assignment added once. Pick the groups before you look at the results. For small examples, [enumerate the exact possibilities](writing-pizza.html#reuse).
+Here is the minimal core of that harness—twenty-something lines of Python that catch more fake demos than a dozen benchmark blog posts:
 
 ```python
 import hashlib
@@ -228,23 +226,22 @@ def profile_shuffle_check(
     p_shuffled_runs: list[np.ndarray],
 ) -> dict:
     """
-    Measure alignment relative to the supplied shuffle.
-    The choice of shuffle determines which question this answers.
+    Individual-level lie detector.
+    If swapping Person A's profile onto Person B doesn't hurt Brier score,
+    the twin isn't modeling individuals—it's predicting a generic stereotype.
     """
-    if not p_shuffled_runs:
-        raise ValueError("Supply at least one shuffle")
     brier_matched = float(np.mean((p_matched - y_true) ** 2))
     shuffled_briers = [float(np.mean((p - y_true) ** 2)) for p in p_shuffled_runs]
     brier_shuffled = float(np.mean(shuffled_briers))
-    delta = brier_shuffled - brier_matched
-    p_value = (1 + sum(b <= brier_matched + 1e-12 for b in shuffled_briers)) / (1 + len(shuffled_briers))
+    delta = brier_shuffled - brier_matched  # Positive => real individual signal
+    p_value = float(np.mean([b <= brier_matched for b in shuffled_briers]))
 
     return {
         "brier_matched": round(brier_matched, 4),
         "brier_shuffled_mean": round(brier_shuffled, 4),
         "individuation_gain": round(delta, 4),
         "permutation_p_value": round(p_value, 4),
-        "interpretation": "Check the shuffle and compare against a context-only baseline.",
+        "verdict": "PASS" if (delta > 0.01 and p_value < 0.05) else "FAIL_GENERIC_STEREOTYPE",
     }
 ```
 

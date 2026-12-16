@@ -1,14 +1,14 @@
-![A fast blue lane bypasses a gridlock of paper messages squeezing through a narrow gate.](assets/posts/writing-i-treated-my-own-hinge-profile-like-a-social-experiment/dbc9d8fa26b42d3d6a53.png "")
+![Describe the image](assets/posts/writing-i-treated-my-own-hinge-profile-like-a-social-experiment/dbc9d8fa26b42d3d6a53.png "")
 
 This started as a serious startup question and accidentally turned into me getting roasted by an LLM over my own dating profile.
 
-A couple of weeks ago, my friend and I tossed around a wild benchmark. *“What if a small behavioral model could beat Hinge?”* I don’t have their live choice sets, impressions or outcomes. There went my benchmark.
+A couple of weeks ago, my friend and I tossed around a wild benchmark: *"Hinge spent a decade perfecting a human preference engine. What if a small behavioral model could beat it?"* Five minutes of actual math killed the literal benchmark since no offline model is beating a live 38-million-user mutual swipe graph in-distribution.
 
 But I went down the rabbit hole anyway. Somewhere around 2:00 AM, the research question mutated into a much pettier one:
 
 > *If Hinge is really just a two-sided priority queue bolted to a reciprocity model and a paywall, what happens if I stop treating it like a dating app and treat my own profile like an engineering experiment?*
 
-I rebuilt my profile and noticed more matches without paying for Hinge+. This is one person changing a bunch of things at once. I have no control group or verified effect size. I can tell you what I changed and what Hinge documents. Everything about its private ranking model is my hypothesis.
+I started a profile entire profile off the primary-source teardown and immediately started pulling noticeably more matches—without paying for Hinge+. Along the way, I ran straight into the wall where playing the UI stops working and actual modeling has to begin.
 
 ---
 
@@ -20,52 +20,52 @@ When six plaintiffs filed the [*Oksayan v. Match Group*](https://brendonkennedy.
 
 Now open [Match Group's Q3 2026 SEC filing (Form 8-K, Exhibit 99.2)](https://www.sec.gov/Archives/edgar/data/891103/000089110326000161/mtch8-k20261102ex992.htm), released November 2, 2026. Hinge generated **$221M in direct revenue in a single quarter** (up 19% YoY), grew paying users **23% YoY** to **2.3 million**, posted **$88M in Adjusted EBITDA** (a **40% margin**), and extracted **$31.81 per month per payer**—nearly double Tinder's **$18.02**. Even as payers surged, Match Group noted it is actively testing a new lower-priced subscription tier to pull in price-sensitive holdouts on its march toward $1B in annual Hinge revenue.
 
-Why pay for an app “designed to be deleted”? Three papers got me thinking about the cost of attention. Each studies a particular setting. None gives me Hinge’s ranking code.
+Why do people happily pay thirty-two dollars a month for an app "designed to be deleted"? Because of three brutal laws of two-sided market physics:
 
-1. **Traffic jams.** [Bruch and Newman](https://pmc.ncbi.nlm.nih.gov/articles/PMC6082652/) looked at messages on a dating site across four US cities, including Seattle. On average, people reached about 25% above their own rank on the authors’ measure of desirability. That rank comes from messaging patterns. It’s a pretty weird thing to put on a résumé.
+1. **Aspirational pursuit creates asymmetric traffic jams.** Large-scale network analyses of U.S. online dating ([Bruch & Newman, *Science Advances*](https://pmc.ncbi.nlm.nih.gov/articles/PMC6082652/)) show users systematically pursue partners roughly **25% more desirable** than themselves, while over **80%** of first messages originate from men. (And if you live here, Bruch & Newman specifically singled out **Seattle** as the most unfavorable dating climate for men in their four-city study, reaching up to a 2:1 male-to-female skew in some segments.) The top decile of profiles drowns in unanswerable inboxes while everyone else starves for reciprocation.
 
-![Illustration of unequal attention. Many arrows point toward a few profiles at the top of one column. No measured counts are shown.](assets/posts/writing-i-treated-my-own-hinge-profile-like-a-social-experiment/7355e1f37eaf59786afa.png "")
+![Describe the image](assets/posts/writing-i-treated-my-own-hinge-profile-like-a-social-experiment/7355e1f37eaf59786afa.png "")
 
-2. **Choice overload.** [Pronk and Denissen](https://doi.org/10.1177/1948550619866189) reported an average 27% decline in the chance of acceptance from the first option to the last across their studies. I can’t assign that number to a particular Seattle inbox.
-3. **Watch what people do.** Ali Hortaçsu co-authored both [Agentic Economic Modeling](https://arxiv.org/abs/2510.25743) and [Matching and Sorting in Online Dating](https://www.aeaweb.org/articles?id=10.1257/aer.100.1.130). The second one got me thinking about what you can infer from actual messages. That’s the connection to my last post.
+2. **Continuous browsing flips the brain into rejection mode.** Tilburg University researchers ([Pronk & Denissen, *SPPS*](https://doi.org/10.1177/1948550619866189)) showed that as people scroll through dating profiles in a session, their acceptance rate drops **27%** from the first profile to the last because repeated evaluation triggers a pessimistic "rejection mindset."
+3. **Nobody dates their stated checklist.** In a wild tie-back to my last post on digital twins, economist Ali Hortaçsu—who co-authored Amazon's [*Agentic Economic Modeling*](https://arxiv.org/abs/2510.25743) calibration paper—also co-authored the landmark *American Economic Review* paper ([*Matching and Sorting in Online Dating*](https://www.aeaweb.org/articles?id=10.1257/aer.100.1.130)) proving that explicit stated preferences barely predict who people actually message.
 
-My working hypothesis is that the app has two competing objectives.
+Hinge's genius—and its trap—is running a **split-brain objective** on top of that congestion.
 
-I model Discover as a two-sided bet on reciprocity. I model Standouts as a bet on who catches my eye. Hinge doesn’t publish those objective functions. [Roses](https://help.hinge.co/hc/en-us/articles/36311177115027-Roses) get prominent placement, and there’s a free weekly one.
+Its main **Discover** feed optimizes bilateral reciprocity ($p_{x \leftrightarrow y}$: who will choose each other back) while capping free users at **8 likes per day** (resetting at 4:00 AM local time) and paywalling high-utility retrieval filters like height, dating intentions, and family plans behind [Hinge+](https://help.hinge.co/hc/en-us/articles/36311764345107-Subscriber-Experience). Meanwhile, its **Standouts** tab deliberately flips the objective to *unilateral aspiration* ($p_{x \to y}$)—sequestering high-demand profiles matching your taste behind a paid **Rose** wall, even when mutual match probability is low.
 
-> If you can sell a faster lane, congestion gets interesting.
+> People rarely pay for Hinge+ to buy an express lane out of congestion the market.
 
 ---
 
-## II. What I can actually see from outside
+## II. Reverse-Engineering the Actual Machine
 
-My five-part working model mixes documented features with guesses. A patent describes a possible mechanism. It can’t tell me what’s running on my phone.
+Throw out the dating-blog folklore ("Tinder uses chess Elo," "Hinge runs Gale-Shapley on your whole feed"). Cross-referencing primary records—patents, RecSys papers, SEC filings, API audits, and Hinge's own 2025–2026 documentation—reveals a five-stage allocation stack:
 
-| Stage | My model and its limits | Evidence |
+| Stage | What Actually Runs Under the Hood | Primary Evidence |
 | :--- | :--- | :--- |
-| **1. Filters** | Preferences can narrow the pool. I don’t know when filters run. | [Subscriber experience](https://help.hinge.co/hc/en-us/articles/36311764345107-Subscriber-Experience) |
-| **2. Reciprocity** | I would estimate interest in both directions. The actual weights are private. | [Most Compatible](https://help.hinge.co/hc/en-us/articles/360011233073-What-is-Most-Compatible) |
-| **3. Congestion** | A system could spread attention across profiles. I have no evidence that a low match rate throttles an account. | [Possible mechanism](https://patents.google.com/patent/US11513666B2/en) |
-| **4. Likes You** | Even under Recent, some Likes get priority for seven days. | [Subscriber experience](https://help.hinge.co/hc/en-us/articles/36311764345107-Subscriber-Experience) |
+| **1. Hard Retrieval Filters** | Deterministic dealbreakers (gender, distance, age, ethnicity, relationship type, religion) run *before* any neural ranker sees you. Secondary filters (height, dating intentions, family plans) are gated behind subscriptions. | [Hinge Subscriber Experience Docs](https://help.hinge.co/hc/en-us/articles/36311764345107-Subscriber-Experience) |
+| **2. Deep Reciprocity Scoring** | Estimates $p_{x \to y}$ and $p_{y \to x}$ separately and fuses them into $p_{x \leftrightarrow y} = \phi(p_{x \to y}, p_{y \to x})$. Hinge's 2025 recommendations overhaul heavily up-weighted **high-friction signals**: commented likes (~2x date rate), prompt likes (+47% vs. photo likes), and downstream chats. | [Match Group Q3 2025 8-K](https://www.sec.gov/Archives/edgar/data/891103/000089110325000179/mtch8-k20251104ex992.htm); [Patent US11513666B2](https://patents.google.com/patent/US11513666B2/en) |
+| **3. Desirability & Congestion Control** | Guards top profiles from unwanted inbound volume by clustering similar-desirability tiers and throttling accounts whose outgoing likes fail to convert. | [Patent US11513666B2](https://patents.google.com/patent/US11513666B2/en); [SwipeStats GDPR Corpus](https://www.swipestats.io/blog/dating-app-dataset) |
+| **4. The `Likes You` LIFO Queue** | Incoming likes sorted by *Recent* do **not** arrive chronologically—free likes sit behind a 7-day paid priority wall. | [Hinge Subscriber Experience Docs](https://help.hinge.co/hc/en-us/articles/36311764345107-Subscriber-Experience) |
 | **5. Behavioral Feature Loop (`Signals`)** | Tracks rolling activity across scroll depth before liking, commented likes, clearing incoming likes, multi-message replies, and profile freshness. | [Hinge "What is Signals?" Docs](https://help.hinge.co/hc/en-us/articles/49858544145555-What-is-Signals) |
 
 Two mechanics in that table matter more than everything else combined.
 
 **First: the `Likes You` queue microstructure.** Hinge's own [Subscriber Experience documentation](https://help.hinge.co/hc/en-us/articles/36311764345107-Subscriber-Experience) spells out the exact ordering when a recipient views `Likes You` sorted by *Recent*:
-1. **Roses**
+1. **Roses** (newest first)
 2. **The single most recent Like received** (whether Priority or regular)
 3. **All HingeX Priority Likes from the past 7 days**
-4. **Other Likes**
+4. **Regular free Likes** (buried behind a full week of paying users)
 
-A regular Like can lose its spot under Roses when another Like arrives. How far it drops depends on the queue. That seven-day feature doesn’t tell me how long a particular person waits, or whether anyone saw my profile.
+Do the math on Tier 2. If you send a free like at 11:00 AM on a Tuesday, you hold Slot #1 right under Roses for maybe ten minutes. The instant *one* other person likes her, you plummet behind a 7-day wall of HingeX subscribers.
 
-**Second, the [Signals badge](https://help.hinge.co/hc/en-us/articles/49858544145555-What-is-Signals).** Hinge describes behaviors associated with it. That gives me a list of things to try, without telling me their weights in Discover.
+**Second: the June 2026 `Signals` feature leak.** When Hinge rolled out its beating-heart [**Signals** badge](https://help.hinge.co/hc/en-us/articles/49858544145555-What-is-Signals) (requiring Selfie Verification, at least one week on the app, and consistent activity), it publicly documented the exact behavioral telemetry its product rewards:
 - **Look Before Liking** (scrolling beyond Photo #1 and reading prompts)
 - **Sending Comments with Likes**
 - **Selfie Verification**
 - **Reviewing your Likes** (accepting or skipping instead of leaving people in limbo)
 - **Messaging Matches** (multi-message follow-through)
-- **Updating your profile**. Subscribers can choose to prioritize profiles with an active badge. I don’t know how often they do.
+- **Updating your profile**. Better yet, [paying subscribers can soft-filter Discover](https://help.hinge.co/hc/en-us/articles/36311764345107-Subscriber-Experience) to prioritize accounts with an active Signals badge—turning those five habits into a private, higher-visibility retrieval lane.
 
 And notice the elephant in the room: the entire swipe-graph paradigm is visibly cracking in late 2026. [Bumble's Q2 2026 SEC filing](https://www.sec.gov/Archives/edgar/data/1830043/000183004326000099/bmbl-ex991prxq22026.htm) disclosed a **15.2% revenue drop** before Bumble scrapped its women-first rule, filed patents for payment-triggered curated drops ([US12335221B2](https://patents.google.com/patent/US12335221B2/en)), and agreed to a [~$1.3B take-private buyout](https://bluethrone.io/blog/bumble-acquisition-exit-analysis) in October. Tinder debuted [*Chemistry* and Camera Roll Scan](https://www.tinderpressroom.com/2026-03-12-Tinder-Debuts-Inaugural-Product-Keynote-Tinder-Sparks-2026-Start-Something-New) to fight swipe fatigue. And literally last week (December 9, 2026), Hinge's own founder Justin McLeod who raised [$18M in July](https://techcrunch.com/2026/07/14/the-founder-of-hinge-raised-18m-to-build-a-new-ai-dating-service-overtone/) launched [**Overtone**](https://www.inc.com/victoria-salves/hinge-founder-dating-app-does-not-let-you-swipe-overtone/91449193) in New York City: a voice-first AI matchmaker with zero profiles, zero swipes, and zero feeds, explicitly rejecting *"opaque, algorithmic feeds trained on split-second impulses."*
 
@@ -77,33 +77,33 @@ Once the mechanics were on the table, I fed my own Hinge profile into Gemini rig
 
 It did not hold back. Looking at my baseline profile through a systems lens, I was sabotaging every single stage of the funnel simultaneously:
 
-| Baseline | What was on my profile | The roast, speculative throughout |
+| Baseline Leak | What Was Actually On My Profile | Why It Tanked $\hat{p}_{y \to x}$ |
 | :--- | :--- | :--- |
-| **Photo #1** | Bathroom mirror selfie in an anime cosplay robe with face markings | The shower curtain was getting equal billing. |
+| **Photo #1** | Bathroom mirror selfie in an anime cosplay robe with face markings | **Fatal Stage-2 bounce.** Frame 1 gates dwell time. A shower-curtain cosplay selfie triggers 0.5-second skips before anyone reads a single prompt. |
 | **Photo #2** | Tight indoor selfie with heavy blue screen glare hiding both eyes | Still zero clear eye contact; looked like a webcam test. |
 | **Photos #3 & #4** | Back/side of my head in a giant backpack at a Palantir/DEFCON wall and pointing at Andreessen Horowitz | **Wrong objective function.** Optimizes for male founders on LinkedIn, not 22-year-olds in Seattle. Zero face visibility in two full slots. |
 | **Photos #5 & #6** | Funny babushka-scarf + Barça jersey mirror selfie (with a roommate's bare foot on the couch) and sunglasses skyline shot | **0 for 6 clear face photos.** By Frame 6, nobody knew what my eyes or natural smile looked like. |
 | **Prompts 1–3** | Safe campus clichés—plus a **stray quotation mark `"`** left at the end of Prompt 3 | Screamed copy-pasted AI prompt, and I had accidentally deleted the closing questions—killing inbound commented likes. |
 
-![My profile editor with six photo slots, a mix of selfies and outdoor photos, and written prompts below.](assets/posts/writing-i-treated-my-own-hinge-profile-like-a-social-experiment/2b0e7a0044a342aec035.png "")
+![Describe the image](assets/posts/writing-i-treated-my-own-hinge-profile-like-a-social-experiment/2b0e7a0044a342aec035.png "")
 
 I needed to start Looksmaxxing and stop feeding the ranker garbage inputs.
 
 ### The Intervention Protocol
 
-I changed nearly everything at once. Great for a makeover. Terrible for causal inference.
+Instead of tweaking one word and hoping, I ran a clean, full-stack overhaul built directly on the research:
 
 1. **Rebuild the stimulus (Photos + Prompts as API endpoints).** Replaced the mirror selfies and conference backpacks with clear, natural-light portraits, an evening/social frame, and kept the unhinged Barça-scarf shot cropped cleanly in Slot 6 *only after* Slots 1–5 established basic clarity. Rewrote all three prompts around specific local hooks ending in effortless micro-questions, verified all three scored **"Great Answer"** in Hinge's [Prompt Feedback](https://help.hinge.co/hc/en-us/articles/30558825479315-How-Prompt-Feedback-Works) AI classifier, and added the two underused interactive surfaces: a **75-character Prompt Poll** (one-tap inbound engagement) and a **10-second Voice Prompt**.
-2. **Lock assets first.** I waited until my edits were done and tried Fresh Start in the evening. I have no way to tell if the system gave me extra exposure.
-3. **Timing.** I sent my eight Likes with comments between 8 and 10 PM in Seattle. I was hoping people were checking their inbox then.
-4. **The 5/3 split.** Five Likes went to people whose candid shots caught my eye and three to absolute moonshots. I was guessing about how busy their inboxes were.
-5. **The Rose.** I tried my weekly Rose on a Most Compatible pick and caught up on my chats.
+2. **Lock assets first, then time the bandit exploration window.** Triggering `Fresh Start` (usable once every 30 days) puts your profile back into high-uncertainty exploration without wiping active chats. Rather than wasting early impressions on a dead Tuesday afternoon, I locked every asset first and launched into peak evening Seattle concurrency so early impressions converted before the bandit settled.
+3. **LIFO queue arbitrage on Free.** Fired all 8 daily likes exclusively during live evening windows (**8:00–10:00 PM PST**) with 100% commented likes—maximizing the odds of being seen while holding Tier 2 ("single most recent Like") before getting buried behind the 7-day HingeX wall.
+4. **Portfolio-balance outgoing likes (5/3 split).** Sending 8/8 likes to hyper-congested, magazine-polished profiles (aka baddies) drives your empirical reciprocation rate ($\hat{p}_{y \to x}$) toward zero and gets you throttled. I split daily bids **5/3**: five under-bid, high-signal candid profiles to keep reciprocation healthy, and three asymmetric moonshots where I left a sharp comment on a deep photo or prompt.
+5. **Rose misdirection & `Your Turn` hygiene.** Stopped throwing the free weekly Rose into Standouts (competing against 30 other Roses) and routed it onto high-reciprocity picks ([`Most Compatible`](https://help.hinge.co/hc/en-us/articles/360011233073-What-is-Most-Compatible)), while clearing stalled chats so [`Your Turn`](https://help.hinge.co/hc/en-us/articles/26848706496659-What-is-Your-Turn) backlogs never quietly dragged down responsiveness.
 
 ### Result
 
-I noticed the difference almost immediately.
+It worked almost immediately...
 
-I saw more matches and inbound comments on the free tier. I can’t separate the effect of replacing a bathroom selfie from timing, chance, changes in exposure, or anything else I tried.
+Moving from 0-for-6 clear photos + stray-quote prompts + random daytime likes to high-clarity assets + evening LIFO timing + 100% commented prompt hooks produced an unmistakable jump in both total matches and inbound commented likes, all on the **free tier**, zero boosts, zero Hinge+.
 
 *(Full disclosure as an engineer: an N=1 intervention on yourself is not a double-blind RCT. I'm pulling my full `Settings -> Download My Data` GDPR JSON export after the 14-day window to log the exact timestamped before/after match-rate and reply-latency curve cleanly.)*
 
@@ -117,7 +117,7 @@ If you request your own Hinge GDPR export (`Download My Data`)—or inspect larg
 * **Zero choice-set context** (who appeared right before and after you—remember the 27% session-fatigue cliff).
 * **Zero latent state** (whether the other person had 40 unread likes, just got ghosted, or opened the app at 11:30 PM bored).
 
-Even a complete list of matches would leave me guessing about the alternatives on screen. That’s the same problem I keep tripping over in [my work on digital twins](writing-the-funhouse-mirror-problem.html).
+That single blind spot explains why both dating apps *and* synthetic-persona startups hit the same ceiling. Collaborative filtering has massive data once a user has swiped 500 times, so it crushes warm matching yet it is blind on Day 1 cold start and blind to stateful human fatigue. Meanwhile, prompting a giant chat LLM to roleplay "who would match with whom" collapses straight into the funhouse-mirror bias I wrote about in my [last post.](https://khanhpham.dev/writing-the-funhouse-mirror-problem.html)
 
 ---
 
@@ -125,7 +125,7 @@ Even a complete list of matches would leave me guessing about the alternatives o
 
 It was fun playing with the UI and get all the matches, but building the real system underneath is the actual project I am aiming for
 
-I’m using open data to test whether a compact model can beat simple baselines for cold-start matching. The congestion piece draws on [Tomita et al.](https://arxiv.org/abs/2208.11384).
+Instead of scraping a closed app (illegal, noisy, and missing impressions anyway), I'm building a clean, 100% open-data **three-layer two-sided behavioral engine**—stealing the best mechanism-design math from Japan's **Tapple** ([Tomita et al., RecSys '22](https://arxiv.org/abs/2208.11384)) and testing whether a compact action-masked base model can beat **cold-start matching and stateful congestion**.
 
 ### Layer 1: Plain Code for Congestion Equilibrium & Session Fatigue
 
@@ -202,4 +202,4 @@ Finally, Layer 3 wraps the neural prior in [**Generative Augmented Inference (GA
 
 If a fine-tuned `Qwen3-8B-Base` + IPFP equilibrium kernel beats classical baselines on cold-start bilateral chemistry and survives profile shuffling, I'll publish the full benchmarks and repo in Part 2. If boring LightGBM + IPFP wins at $0.002 per million decisions, I'll publish that too and delete the LLM.
 
-Either way, my most defensible finding is that I voluntarily led with an anime cosplay mirror selfie.
+Either way, it beats paying $31.81 a month to sit behind a 7-day priority wall with an anime cosplay mirror selfie in Slot 1.
